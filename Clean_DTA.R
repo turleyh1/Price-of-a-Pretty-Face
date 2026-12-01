@@ -6,7 +6,7 @@ library(labelled)
 library(ggplot2)
 
 # Use local filepath
-my_data <- read_dta("~/Downloads/wls_main_public_2026_v1/wls_main_public_2026_v1.dta")
+my_data <- read_dta("wls_main_public_2026_v1.dta")
 # 19046 observations of 12864 columns
 
 lookfor(my_data, 'keyword')
@@ -38,10 +38,10 @@ p <- my_subset %>%
   summarise(across(everything(), n_distinct))
 # 2736 unique respid values, indicating all observations are of different people.
 
-write_csv(my_subset, "~/Downloads/wls_main_public_2026_v1/wls_subset.csv")
+write_csv(my_subset, "wls_subset.csv")
 
 # Read in the data
-df <- read.csv("~/Downloads/wls_main_public_2026_v1/wls_subset.csv")
+df <- read.csv("wls_subset.csv")
 
 ## Take a first look
 df |>
