@@ -17,6 +17,9 @@ wls_main_public_2026_v1.dta
 wls_main_public_2026_v1.dta
 wls_new_varname_crosswalk.tsv
 wls_new_varname_crosswalk.xlsx
+*.csv
 
 /.quarto/
 **/*.quarto_ipynb
+
+data.csv
