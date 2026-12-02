@@ -56,3 +56,7 @@ We haven't evaluated the possibility of multicollinearity or interaction between
 ## Other AI use, if any
 
 We used AI for syntax and formatting.
+
+Gemini was used in transforming the aesthetics of our ggplots. 
+
+

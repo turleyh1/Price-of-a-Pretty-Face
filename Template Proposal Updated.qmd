@@ -1,6 +1,6 @@
 ---
 title: "The Price of a Pretty Face: Does Attractiveness Pay When Controlling for Intelligence?"
-subtitle: "STAT 330 Portfolio Project Proposal"
+subtitle: "STAT 330 Portfolio Project"
 author: "Bradley Swalberg, Henri Ly, Heidi Turley"
 format:
   html:
@@ -43,52 +43,84 @@ How do physical attractiveness, height, and cognitive ability independently impa
 - **Ethics and Representation:** Users must agree to make no attempts to de-anonymize participants. Additionally, the data represents a specific 1957 midwestern cohort, limiting modern demographic generalization, and evaluating attractiveness from static yearbook photos introduces subjective measurement bias.
 
 ```{r}
-library(haven)
-library(dplyr)
 library(tidyverse)
+library(scales)
+library(car)
+library(patchwork)
 
-my_data <- read_csv("data.csv")
+my_data <- read_csv("wls_subset.csv")
 
-head(my_data)
+my_data |>
+  select(-respid) |>
+  head()
 ```
 
 ## One useful first look
 
 ```{r}
-library(ggplot2)
-library(tidyr)
-library(scales)
+#| fig-width: 9
+#| fig-height: 5.5
 
 my_data |>
+  mutate(
+    Sex = factor(sex, levels = c(0, 1), labels = c("Male", "Female"))
+  ) |>
   pivot_longer(
     cols = c(height, looks, iq, bmi, waist),
     names_to = "predictor",
     values_to = "value"
   ) |>
-  ggplot(aes(x = value, y = income)) +
-  geom_point(alpha = 0.65) +
-  facet_wrap(~ predictor, scales = "free_x") +
-  scale_y_continuous(labels = label_dollar()) +
+  mutate(
+    predictor = recode(
+      predictor,
+      bmi = "BMI (z-score)",
+      height = "Height (in)",
+      iq = "IQ Score",
+      looks = "Attractiveness (0–10)",
+      waist = "Waist (in)"
+    )
+  ) |>
+  ggplot(aes(x = value, y = income, color = Sex)) +
+  geom_jitter(width = 0.08, height = 0, alpha = 0.18, size = 1.2) +
+  facet_wrap(~ predictor, scales = "free_x", ncol = 3) +
+  scale_color_manual(values = c("dodgerblue4", "darkorange")) +
+  scale_y_continuous(labels = label_dollar(scale_cut = cut_short_scale())) +
+  guides(color = guide_legend(override.aes = list(alpha = 1, size = 3))) +
+  theme_minimal(base_size = 11) +
   labs(
+    title = "Annual Income vs. Physical and Cognitive Predictors",
+    subtitle = "By sex",
     x = NULL,
-    y = "Income",
-    title = "Income compared with each numeric predictor"
+    y = "Annual Income (USD)"
+  ) +
+  theme(
+    plot.title = element_text(face = "bold", size = 13),
+    plot.subtitle = element_text(color = "gray40", size = 10),
+    strip.text = element_text(face = "bold", size = 9.5),
+    strip.background = element_rect(fill = "gray95", color = NA),
+    panel.grid.minor = element_blank(),
+    legend.position = "bottom"
   )
 
-ggplot(my_data, aes(x = factor(sex, levels = c(1, 2), labels = c("Male", "Female")), y = income)) +
-  geom_boxplot() +
+ggplot(my_data, aes(x = factor(sex, levels = c(0, 1), labels = c("Male", "Female")), y = income)) +
+  geom_boxplot(fill = c("dodgerblue4", "darkorange"), alpha = 0.8) +
   scale_y_continuous(labels = label_dollar()) +
-  labs(x = "Sex", y = "Income", title = "Income by sex")
+  theme_minimal() +
+  labs(
+    x = "Sex",
+    y = "Annual Income (USD)",
+    title = "Annual Income by Sex"
+  )
 
 cor_long <- my_data |>
-  select(where(is.numeric)) |>
+  select(where(is.numeric), -respid) |>
   cor(use = "complete.obs") |>
   as.table() |>
   as.data.frame() |>
   as_tibble() |>
   rename(
-    var_1 = Var1, 
-    var_2 = Var2, 
+    var_1 = Var1,
+    var_2 = Var2,
     correlation = Freq
   )
 
@@ -96,7 +128,13 @@ ggplot(cor_long, aes(x = var_1, y = var_2, fill = correlation)) +
   geom_tile(color = "white") +
   geom_text(aes(label = round(correlation, 2))) +
   scale_fill_gradient2(midpoint = 0, limits = c(-1, 1)) +
-  coord_equal()
+  coord_equal() +
+  theme_minimal() +
+  labs(
+    x = NULL,
+    y = NULL,
+    title = "Predictor Correlation Matrix"
+  )
 ```
 
 **In two to four sentences, explain the most important pattern. Do not make a causal claim unless the study design supports one.** According to the scatter plots, there doesn't appear to be a strong linear relationship between income and height, looks, iq, or bmi. Looks and height may have a more exponential relationship, although could also be argued as moderately linear. 
@@ -115,9 +153,10 @@ summary(model_fit)
 
 **Interpret one important coefficient, contrast, or prediction in context. Include direction, magnitude, units or scale, and uncertainty. Then identify one specific limitation, unexplained pattern, or opportunity for improvement.**
 
-Holding height and IQ constant, a one unit increase in looks, or perceived attractiveness, is associated with a \$1658.07 increase in salary.
+Holding height, IQ, sex, BMI, and waist circumference constant, a one-unit increase in perceived attractiveness (measured on a 0–10 scale) is associated with an estimated **\$2,135.80** 
+increase in annual income ($\text{SE} = \text{\$}548.46$, $p = 0.0001$, $95\%\text{ CI}: [\text{\$}1,060.36,\ \text{\$}3,211.24]$).
 
-One limitation to this is that perceived attractiveness is based on surveys and thus is mostly subjective in contrast to the other variables which are all objectively measured.
+One limitation to this is that the normality and equal variance assumption is violated as there is severe right-skewedness in income. Additionally, perceived attractiveness was obtained from 1957 high school year photographs rather than objective physical metrics. 
 
 ## Where the analysis could go
 
@@ -126,7 +165,12 @@ One limitation to this is that perceived attractiveness is based on surveys and 
 1.  **Possible direction:** One thing we will probably want to try is a transformation on the model structure. Like we saw from the scatter plots, the relationship doesn't appear to be linear, so we will want to try out maybe exponential or log to see if that better fits the data.
 2.  **Possible direction:** We will also want to do cross validation to try and predict someones salary based on height, looks, and iq.
 
+
+
+
 ## AI disclosure and sources
+
+SHOULD WE DELETE THIS FOR PROJECT IM ASSUMING? Need to cite still?
 
 **Disclose any AI used for debugging, proofreading, or other help with the proposal. This does not satisfy the required AI extension. Write “No AI used” if applicable. Cite the dataset and any other sources that materially informed the proposal.**
 
