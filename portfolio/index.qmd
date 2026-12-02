@@ -8,38 +8,111 @@ description: "An analysis of whether perceived attractiveness is associated with
 
 **Narrative word count:** Replace with a number from 750 to 1,000.
 
-::: {.callout-tip}
-This template suggests one way to tell the story. You may rename, combine, or reorder headings and add, remove, or move code chunks. Use plots, tables, selected model output, and prose in whatever combination best communicates your evidence. Keep every required part easy to find, use no more than four primary figures or tables, and delete this note and all bold prompts before submitting.
-:::
-
 ## The question
 
-**Is being more attractive associated with earning more, even after accounting for intelligence? This matters for labor economists and HR professionals, since a salary bonus for looks that ability doesn't explain could point to bias in the workplace. Our data comes from the Wisconsin Longitudinal Study, where each observation is a 1957 Wisconsin high school graduate. The response is annual income, and the predictors are perceived attractiveness, height, IQ, sex, BMI, and waist circumference.
+Is being more attractive associated with earning more, even after accounting for intelligence? This matters for labor economists and HR professionals, since a salary bonus for looks that ability doesn't explain could point to bias in the workplace. Our data comes from the Wisconsin Longitudinal Study, where each observation is a 1957 Wisconsin high school graduate. The response is annual income, and the predictors are perceived attractiveness, height, IQ, sex, BMI, and waist circumference.
 
-One important limitation is that attractiveness was rated from yearbook photos, so it is a subjective measure. The cohort is also a specific group from one place and time, which limits how far the results generalize.**
+One important limitation is that attractiveness was rated from yearbook photos, so it is a subjective measure. The cohort is also a specific group from one place and time, which limits how far the results generalize.
 
 ## What the baseline shows
 
 **Describe and justify a simple course-based baseline regression model. Interpret the result that best establishes the rest of the story, including its direction, magnitude, scale, and uncertainty. Explain one limitation or unresolved pattern that motivates deeper analysis.**
 
+To establish a benchmark, we fit an additive ordinary least squares linear regression predicting annual income from all six predictors simultaneously.
+
 ```{r}
 # Load packages and data, document preparation, and fit the baseline.
+library(tidyverse)
+library(scales)
+library(car)
+library(patchwork)
+
+my_data <- read_csv("wls_subset.csv") 
+
+baseline_fit <- lm(income ~ height + looks + iq + sex + bmi + waist, data = my_data)
+
 ```
+
+Holding height, IQ, sex, BMI, and waist circumference constant, a one-unit increase in perceived attractiveness (measured on a 0–10 scale) is associated with an estimated **\$2,135.80** 
+increase in annual income ($\text{SE} = \text{\$}548.46$, $p = 0.0001$, $95\%\text{ CI}: [\text{\$}1,060.36,\ \text{\$}3,211.24]$).
+
+One limitation to this is that the normality and equal variance assumption is violated as there is severe right-skewedness in income.
 
 ```{r}
 # Show a primary figure or table only if it helps answer the question.
+
+my_data |>
+  mutate(
+    Sex = factor(sex, levels = c(0, 1), labels = c("Male", "Female"))
+  ) |>
+  pivot_longer(
+    cols = c(height, looks, iq, bmi, waist),
+    names_to = "predictor",
+    values_to = "value"
+  ) |>
+  mutate(
+    predictor = dplyr::recode(
+      predictor,
+      bmi = "BMI (z-score)",
+      height = "Height (in)",
+      iq = "IQ Score",
+      looks = "Attractiveness (0–10)",
+      waist = "Waist (in)"
+    )
+  ) |>
+  ggplot(aes(x = value, y = income, color = Sex)) +
+  geom_jitter(width = 0.08, height = 0, alpha = 0.18, size = 1.2) +
+  facet_wrap(~ predictor, scales = "free_x", ncol = 3) +
+  scale_color_manual(values = c("dodgerblue4", "darkorange")) +
+  scale_y_continuous(labels = label_dollar(scale_cut = cut_short_scale())) +
+  guides(color = guide_legend(override.aes = list(alpha = 1, size = 3))) +
+  theme_minimal(base_size = 11) +
+  labs(
+    title = "Annual Income vs. Physical and Cognitive Predictors",
+    subtitle = "By sex",
+    x = NULL,
+    y = "Annual Income (USD)"
+  ) +
+  theme(
+    plot.title = element_text(face = "bold", size = 13),
+    plot.subtitle = element_text(color = "gray40", size = 10),
+    strip.text = element_text(face = "bold", size = 9.5),
+    strip.background = element_rect(fill = "gray95", color = NA),
+    panel.grid.minor = element_blank(),
+    legend.position = "bottom"
+  )
 ```
 
 ## Going beyond the baseline
 
 **Use two STAT 330 method families. Give each part a descriptive heading that states the question or finding, not an assignment label. Explain why you chose each method, how you checked it, and what it adds to the answer.**
 
-### Replace with a question or finding
+### Does modeling percentage increases via log-income improve the fit?
+
+Because annual income is heavily right-skewed, we used a log transform to turn our model into log-level. Now, the coefficients represent proportional percentage changes rather than fixed dollar shifts across all pay brackets
 
 **Present one method and its most useful evidence.**
 
 ```{r}
 # Analysis code for this part.
+log_fit <- lm(log(income) ~ height + looks + iq + sex + bmi + waist, data = my_data)
+
+base_s <- summary(baseline_fit)$coefficients
+log_s  <- summary(log_fit)$coefficients
+pct    <- (exp(coef(log_fit)) - 1) * 100
+
+
+model_comp <- tibble(
+  Predictor = c("Intercept", "Height (in)", "Attractiveness (0–10)", "IQ Score", "Female (vs. Male)", "BMI (z-score)", "Waist (in)"),
+  `Baseline ($)` = sprintf("$%.2f (p = %.3g)", base_s[, 1], base_s[, 4]),
+  `Log-Level` = sprintf("%.4f (p = %.3g)", log_s[, 1], log_s[, 4]),
+  `Log-Level % Change` = c("—", sprintf("%+.2f%%", pct[-1]))
+)
+
+knitr::kable(
+  model_comp,
+  caption = "Comparison of Baseline Linear Model and Log-Level Model"
+)
 ```
 
 ### Replace with another question or finding
@@ -56,7 +129,100 @@ One important limitation is that attractiveness was rated from yearbook photos, 
 
 ```{r}
 # Implement the verified extension or show its most useful result.
+#| fig-width: 8.5
+#| fig-height: 4
+#| fig-cap: "Figure 3: Out-of-sample 10-fold cross-validated RMSE and MAE predicting log(income) across an intercept-only baseline, our core STAT 330 log-level OLS model, a REML-penalized GAM, and regularized shallow XGBoost."
+
+set.seed(330)
+folds <- sample(rep(1:10, length.out = nrow(my_data)))
+x_cols <- c("height", "looks", "iq", "sex", "bmi", "waist")
+
+cv_benchmark <- map_dfr(1:10, function(k) {
+  train_df <- my_data[folds != k, ]
+  test_df  <- my_data[folds == k, ]
+
+  # 0. Intercept-only log-income baseline (no predictors)
+  null_m <- lm(log(income) ~ 1, data = train_df)
+  pred_null <- predict(null_m, newdata = test_df)
+
+  # 1. Core STAT 330 Log-Level OLS
+  ols_m <- lm(log(income) ~ height + looks + iq + sex + bmi + waist, data = train_df)
+  pred_ols <- predict(ols_m, newdata = test_df)
+
+  # 2. REML-Penalized GAM
+  gam_m <- gam(
+    log(income) ~ s(height) + s(looks, k = 8) + s(iq) + sex + s(bmi) + s(waist) +
+      s(iq, by = sex) + ti(bmi, waist),
+    data = train_df,
+    method = "REML"
+  )
+  pred_gam <- as.numeric(predict(gam_m, newdata = test_df))
+
+  # 3. Regularized Shallow XGBoost
+  dtrain <- xgb.DMatrix(data = as.matrix(train_df[, x_cols]), label = log(train_df$income))
+  dtest  <- xgb.DMatrix(data = as.matrix(test_df[, x_cols]))
+  xgb_m <- xgb.train(
+    params = list(
+      objective = "reg:squarederror",
+      max_depth = 2,
+      eta = 0.03,
+      subsample = 0.8,
+      colsample_bytree = 0.8,
+      reg_lambda = 5,
+      reg_alpha = 1
+    ),
+    data = dtrain,
+    nrounds = 250,
+    verbose = 0
+  )
+  pred_xgb <- predict(xgb_m, dtest)
+
+  y_true <- log(test_df$income)
+  tibble(
+    fold = k,
+    Null_RMSE = sqrt(mean((y_true - pred_null)^2)),
+    OLS_RMSE  = sqrt(mean((y_true - pred_ols)^2)),
+    GAM_RMSE  = sqrt(mean((y_true - pred_gam)^2)),
+    XGB_RMSE  = sqrt(mean((y_true - pred_xgb)^2)),
+    Null_MAE  = mean(abs(y_true - pred_null)),
+    OLS_MAE   = mean(abs(y_true - pred_ols)),
+    GAM_MAE   = mean(abs(y_true - pred_gam)),
+    XGB_MAE   = mean(abs(y_true - pred_xgb))
+  )
+})
+
+cv_summary <- cv_benchmark |>
+  summarise(across(-fold, mean)) |>
+  pivot_longer(everything(), names_to = c("Model", "Metric"), names_sep = "_", values_to = "Error") |>
+  mutate(
+    Model = factor(
+      Model,
+      levels = c("Null", "XGB", "GAM", "OLS"),
+      labels = c("Intercept-Only\nBaseline", "Regularized\nXGBoost", "Penalized\nGAM", "Log-Level OLS\n(Core)")
+    )
+  )
+
+ggplot(cv_summary, aes(x = Model, y = Error, fill = Model)) +
+  geom_col(width = 0.58, alpha = 0.9) +
+  geom_text(aes(label = sprintf("%.3f", Error)), vjust = -0.5, fontface = "bold", size = 3.5) +
+  facet_wrap(~ Metric, scales = "free_y") +
+  scale_fill_manual(values = c("gray55", "darkorange", "steelblue3", "dodgerblue4")) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.16))) +
+  theme_minimal(base_size = 11) +
+  labs(
+    title = "10-Fold Cross-Validated Prediction Error on Log(Income)",
+    subtitle = "Comparing an intercept-only baseline against linear and non-linear models (N = 2,736)",
+    x = NULL,
+    y = "Mean Out-of-Sample Error (log-USD)"
+  ) +
+  theme(
+    plot.title = element_text(face = "bold", size = 12),
+    strip.text = element_text(face = "bold", size = 10),
+    legend.position = "none"
+  )
 ```
+
+While all three models substantially improve upon an intercept-only baseline ($\text{RMSE} = 0.628$), our core **log-level OLS model achieves the lowest out-of-sample error** ($\text{RMSE} = 0.585$, $\text{MAE} = 0.449$), marginally outperforming both the REML-penalized GAM ($\text{RMSE} = 0.586$, $\text{MAE} = 0.450$) and regularized XGBoost ($\text{RMSE} = 0.587$, $\text{MAE} = 0.451$). This confirms that once earnings are log-transformed, the effects of attractiveness, height, and IQ are genuinely linear and additive—flexible splines and tree interactions add variance without improving generalization. We verified these results against official `mgcv` and `xgboost` documentation and confirmed identical model rankings across an independent random seed (`set.seed(2026)`: $\text{RMSE} = 0.584$, $0.585$, and $0.586$).
 
 Details are in the [AI-use record](ai-use.qmd).
 

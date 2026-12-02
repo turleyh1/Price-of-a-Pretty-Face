@@ -8,55 +8,125 @@ This page is a work log, not a second report.
 
 ## Starting point
 
-**AI system and date:** We used Claude and Gemini
-
-**Before using AI for the required extension, briefly state your question, course-based core model, baseline result, and the specific limitation or opportunity you wanted to address.**
-
-**Question:** Is being more attractive associated with earning more, even after accounting for intelligence?
-
-**Model:**
-model_fit <- `lm(income ~ height + looks + iq, data = my_subset)`
-
-**Baseline Results:**
-According to the scatter plots, there doesn't appear to be a linear relationship between income and the 3 predictors (height, looks, and IQ), but it is definitely a positive correlation. Looks may have a more exponential relationship. All the predictors have a relatively low correlation to each other, so multicollinearity shouldn't be a problem.
-
-**Things to address:**
-
-- We should add in a predictor for sex to account for the differences between men and women
-- We should add in a predictor associated with weight since that also tends to be assosiated with attractiveness, but BMI is too general since an overweight person and a person with lots of muscle can have a similar BMI score but very different physiques
-
+- **AI systems and dates:** Claude and Gemini (October–December 2026).
+- **Question:** Is being more attractive associated with earning more, even after accounting for cognitive ability (IQ), height, sex, BMI, and waist circumference?
+- **Core course-based model:**
+  `log_fit <- lm(log(income) ~ height + looks + iq + sex + bmi + waist, data = my_data)` ($N = 2,736$ unique WLS participants).
+- **Baseline & log-level results:** In the untransformed linear model ($R^2 = 0.0768$), each 1-point increase in attractiveness (0–10 scale) is associated with $+\$2,135.80$ in annual income ($p = 0.0001$), but residuals are heavily right-skewed. Log-transforming income nearly doubles explained variance ($R^2 = 0.1340$), showing a $+3.59\%$ income increase per unit of attractiveness ($95\%\text{ CI}: [2.24\%,\ 4.96\%]$, $p = 1.47 \times 10^{-7}$), $+1.59\%$ per inch of height ($95\%\text{ CI}: [0.71\%,\ 2.48\%]$, $p = 0.0004$), and $+0.90\%$ per IQ point ($95\%\text{ CI}: [0.75\%,\ 1.06\%]$, $p < 2 \times 10^{-16}$).
+- **Opportunity to address:** We want to test more advanced predictive modeling methods to see whether we can achieve stronger out-of-sample predictive accuracy than our log-level model.
 
 ## Substantive prompts
 
 Paste the exact prompts that shaped the extension. Include the customized extension-selection prompt from the checkpoint and any important implementation follow-ups. Delete unused prompt blocks.
 
-> When looking at our model, are their any variables from the WLS dataset that might be confounding our results? Any other predictors we can add? 
+> Are there any complex predictive model(s) that we have not learned so far in our stat 330 class (OLS, log, splines & bases) that you think would work better in terms of prediction than our log-level model? And how would we implement it/them?
 
-> We are building a multiple linear regression model in R to predict salary using WLS data (IQ, facial attractiveness, waist circumference, and gender). We think that there are non-linear interactions with relationships that we haven't learned about yet (more complex than log or exponential). Can you help us figure out a way to do a transformation that better represent our relationships?
+Gemini's answer: 
+
+Because your dataset has $N = 2,736$ continuous tabular observations across 6 predictors (height, looks, iq, sex, bmi, waist) with a moderate signal-to-noise ratio ($R^2 = 0.1340$ on log(income)), two beyond-course model families are best suited to test whether complex non-linearities and multi-way interactions improve out-of-sample prediction over your log-level OLS model: (1) Penalized Generalized Additive Models (mgcv::gam) and (2) Regularized Shallow Gradient Boosted Trees (xgboost). Both can be evaluated cleanly against log_fit using out-of-sample 10-fold cross-validated RMSE and MAE on the exact same log(income) scale.
+
+1. Why These Two Models Fit Your Data Better Than Unregularized Trees
+In low-dimensional continuous tabular data ($p = 6$), unpruned decision trees or default Random Forests often perform worse than linear regression because step-function splits overfit noise when ~87% of income variation is driven by unobserved factors (like occupation and education). The two strongest beyond-course alternatives avoid that trap in different ways:Option 1: Penalized Generalized Additive Model (mgcv::gam with REML)How it works: Unlike fixed-knot splines (ns()/bs()), mgcv::gam() uses penalized thin-plate regression splines (s()) and tensor-product interaction smooths (ti()) whose smoothness penalties are estimated automatically via Restricted Maximum Likelihood (REML). If a relationship is truly linear, REML shrinks the curvature penalty back to a straight line; if genuine curvature or an interaction surface exists (such as ti(iq, by = sex) or ti(bmi, waist)), it captures it smoothly without manual knot placement.Connection to STAT 330: Directly extends your log-level model (log(income)) by testing whether smooth non-linearities and continuous interaction surfaces outperform linear slopes.Option 2: Regularized Shallow Gradient Boosted Trees (xgboost)How it works: Builds an ensemble of shallow decision trees (max_depth = 2 or 3) sequentially, where each new tree fits the residual errors of the previous ensemble using a small learning rate (eta = 0.03), L1/L2 leaf regularization (alpha, lambda), subsampling (subsample = 0.8), and cross-validated early stopping. Limiting tree depth to 2–3 captures two-way and three-way interactions (e.g., sex × iq × height) without memorizing individual noisy salaries.Connection to STAT 330: Serves as a pure non-parametric machine learning comparator evaluated on the exact same outcome (log(income)) and 10-fold CV split as your STAT 330 model.
+
+2. How to Implement and Compare Both in R
+Run this benchmark script in R to evaluate Log-Level OLS, Penalized GAM, and Regularized XGBoost head-to-head on identical 10-fold cross-validation splits:
+R
+library(tidyverse)
+library(mgcv)
+library(xgboost)
+
+set.seed(330)
+folds <- sample(rep(1:10, length.out = nrow(my_data)))
+
+# Matrix helper for xgboost (all 6 predictors are already numeric)
+x_cols <- c("height", "looks", "iq", "sex", "bmi", "waist")
+
+cv_benchmark <- map_dfr(1:10, function(k) {
+  train_df <- my_data[folds != k, ]
+  test_df  <- my_data[folds == k, ]
+  
+  # 1. Core STAT 330 Log-Level OLS
+  ols_m <- lm(log(income) ~ height + looks + iq + sex + bmi + waist, data = train_df)
+  pred_ols <- predict(ols_m, newdata = test_df)
+  
+  # 2. Penalized GAM with REML smoothness selection & interaction surfaces
+  gam_m <- gam(
+    log(income) ~ s(height) + s(looks, k = 8) + s(iq) + sex + s(bmi) + s(waist) +
+      s(iq, by = sex) + ti(bmi, waist),
+    data = train_df,
+    method = "REML"
+  )
+  pred_gam <- as.numeric(predict(gam_m, newdata = test_df))
+  
+  # 3. Regularized Shallow XGBoost
+  dtrain <- xgb.DMatrix(data = as.matrix(train_df[, x_cols]), label = log(train_df$income))
+  dtest  <- xgb.DMatrix(data = as.matrix(test_df[, x_cols]))
+  
+  xgb_m <- xgb.train(
+    params = list(
+      objective = "reg:squarederror",
+      max_depth = 2,
+      eta = 0.03,
+      subsample = 0.8,
+      colsample_bytree = 0.8,
+      reg_lambda = 5,
+      reg_alpha = 1
+    ),
+    data = dtrain,
+    nrounds = 250,
+    verbose = 0
+  )
+  pred_xgb <- predict(xgb_m, dtest)
+  
+  y_true <- log(test_df$income)
+  tibble(
+    fold = k,
+    OLS_RMSE = sqrt(mean((y_true - pred_ols)^2)),
+    GAM_RMSE = sqrt(mean((y_true - pred_gam)^2)),
+    XGB_RMSE = sqrt(mean((y_true - pred_xgb)^2)),
+    OLS_MAE  = mean(abs(y_true - pred_ols)),
+    GAM_MAE  = mean(abs(y_true - pred_gam)),
+    XGB_MAE  = mean(abs(y_true - pred_xgb))
+  )
+})
+
+# Summary table of out-of-sample CV performance
+cv_benchmark |>
+  summarise(across(-fold, mean)) |>
+  round(4)
+3. How to Interpret & Verify the Results
+Interpreting the winner: Compare OLS_RMSE (~0.5854) against GAM_RMSE and XGB_RMSE. If GAM or XGBoost achieves a lower out-of-sample RMSE and MAE, inspect summary(gam_m) (effective degrees of freedom edf > 1 shows which predictors are genuinely curved) or xgb.importance(model = xgb_m) to see where the extra predictive accuracy comes from. Conversely, if OLS ties or beats both, that provides rigorous evidence that linear log-slopes already extract the full predictable signal from these six traits.Two independent verification checks for your log:Official package documentation & parameter check: Verify mgcv::gam(..., method = "REML") smoothness penalties and xgboost::xgb.train() shrinkage/depth regularization against the official CRAN reference manuals (Wood, 2017; Chen & Guestrin, 2016).Repeated-seed CV & null-baseline check: Re-run the cross-validation loop with a second independent random seed (set.seed(2026)) and compare all three models against an intercept-only null model (sd(log(my_data$income))) to confirm the accuracy rankings are reproducible across fold partitions.
 
 ## My decisions
 
-- **Accepted:** It suggested that we control for sex and add in the BMI predictor. 
-- **Changed:** Since I am familiar with BMI and how muscle highly skews it, I asked if there was a way another way to estimate bodyfat, and it suggested to also include waist measurements. 
-- **Rejected or corrected:** What advice was unsuitable, unnecessary, or wrong?
+- **Accepted:** We accepted the head-to-head 10-fold cross-validation comparing REML-penalized Generalized Additive Model and a regularized shallow Gradient Boosted Tree against our log-level using out-of-sample RMSE and MAE.
+- **Changed:** To stay within the maximum four plot requirement, we did not print multiple cross-validation tables and hyperparameter tuning grids but instead condensed the results into one clean figure. 
+- **Rejected or corrected:** 
 
 **Connection to the final case study:** Identify where the extension's method and result appear on the final page and how they strengthen the course-based analysis.
 
 ## Independent verification
 
-1. **Check and result:** Replace with an official source, diagnostic, simulation, manual calculation, comparison with a known method, or another suitable check.
-2. **Check and result:** Replace with a different check and what you learned.
+1. **Check and result:** Went to the official CRAN reference manuals to see what mgcv::gam() and xgboost::xgb.train() do and if they were appropiate for this context. Sure enough, mgcv::gam() is used for thin-plate spline smoothness selection and xgboost::xgb.train() is for shrinkage/depth regularization, both of which are suitable for this analysis. 
+2. **Check and result:** Re-ran the 10-fold cross-validation with a new seet (`set.seed(2026)`) to check if the results could be from random fold fitting. Both seeds produced identical error rankings (`OLS`: $0.584$ vs. $0.585$, `GAM`: $0.585$ vs. $0.586$, `XGBoost`: $0.586$ vs. $0.587$; $\text{MAE} = 0.449$, $0.450$, $0.451$ on both seeds).
 
 Link or cite verification sources where appropriate. A second AI response does not count as independent verification.
 
+https://CRAN.R-project.org/package=mgcv
+https://CRAN.R-project.org/package=xgboost 
+
 ## Remaining limitation
 
-We haven't evaluated the possibility of multicollinearity or interaction between variables.
+We haven't evaluated the possibility of interaction between variables.
 
 ## Other AI use, if any
 
-We used AI for syntax and formatting.
+## Other AI use, if any
 
-Gemini was used in transforming the aesthetics of our ggplots. 
+- Exploratory variable brainstorming & workflow debugging: Used Claude during early project to identify relevant covariates (`sex`, `bmi`, and `waist` circumference) and to resolve relative file paths and Quarto LaTeX currency escaping (`\$`).
+- Visualization aesthetics: Used Gemini make the ggplots more aesthetic 
+- Table formatting: Used Gemini to structure `knitr::kable()` summary output with rounded coefficients, $p$-values, and percentage confidence intervals. 
+
+
 
 

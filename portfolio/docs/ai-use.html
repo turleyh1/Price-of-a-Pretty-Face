@@ -2521,80 +2521,7 @@ vertical-align: -.125em;
 <style>html{ scroll-behavior: smooth; }</style>
 
 
-<style type="text/css">:root {
---portfolio-navy: #17324d;
---portfolio-blue: #2f6f9f;
---portfolio-pale: #eef5fa;
---portfolio-border: #d7e0e7;
-}
-body {
-color: #202830;
-max-width: 100%;
-overflow-x: hidden;
-}
-h1, h2, h3 {
-color: var(--portfolio-navy);
-}
-h2 {
-border-bottom: 1px solid var(--portfolio-border);
-padding-bottom: 0.25rem;
-}
-.navbar {
-box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
-}
-.quarto-title-block .description {
-color: #465666;
-font-size: 1.05rem;
-}
-table {
-display: block;
-width: 100%;
-max-width: 100%;
-overflow-x: auto;
-border-color: var(--portfolio-border);
-}
-main,
-.content,
-#quarto-content {
-min-width: 0;
-max-width: 100%;
-}
-p,
-li,
-h1,
-h2,
-h3 {
-overflow-wrap: break-word;
-}
-thead {
-background: var(--portfolio-navy);
-color: white;
-}
-tbody tr:nth-child(even) {
-background: #f7f9fb;
-}
-blockquote {
-border-left: 4px solid var(--portfolio-blue);
-background: var(--portfolio-pale);
-padding: 0.85rem 1rem;
-}
-.callout {
-border-radius: 0.25rem;
-}
-@media (max-width: 768px) {
-body {
-font-size: 0.98rem;
-}
-.quarto-title h1.title {
-font-size: 1.85rem;
-line-height: 1.15;
-overflow-wrap: anywhere;
-}
-table {
-font-size: 0.88rem;
-}
-}
-</style>
+<style type="text/css">:root {--portfolio-navy: #17324d;--portfolio-blue: #2f6f9f;--portfolio-pale: #eef5fa;--portfolio-border: #d7e0e7;}body {color: #202830;max-width: 100%;overflow-x: hidden;}h1, h2, h3 {color: var(--portfolio-navy);}h2 {border-bottom: 1px solid var(--portfolio-border);padding-bottom: 0.25rem;}.navbar {box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);}.quarto-title-block .description {color: #465666;font-size: 1.05rem;}table {display: block;width: 100%;max-width: 100%;overflow-x: auto;border-color: var(--portfolio-border);}main,.content,#quarto-content {min-width: 0;max-width: 100%;}p,li,h1,h2,h3 {overflow-wrap: break-word;}thead {background: var(--portfolio-navy);color: white;}tbody tr:nth-child(even) {background: #f7f9fb;}blockquote {border-left: 4px solid var(--portfolio-blue);background: var(--portfolio-pale);padding: 0.85rem 1rem;}.callout {border-radius: 0.25rem;}@media (max-width: 768px) {body {font-size: 0.98rem;}.quarto-title h1.title {font-size: 1.85rem;line-height: 1.15;overflow-wrap: anywhere;}table {font-size: 0.88rem;}}</style>
 </head>
 
 <body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -2682,15 +2609,15 @@ font-size: 0.88rem;
 <p>This page is a work log, not a second report.</p>
 <section id="starting-point" class="level2">
 <h2 class="anchored" data-anchor-id="starting-point">Starting point</h2>
-<p><strong>AI system and date:</strong> We use Claude and Gemini</p>
+<p><strong>AI system and date:</strong> We used Claude and Gemini</p>
 <p><strong>Before using AI for the required extension, briefly state your question, course-based core model, baseline result, and the specific limitation or opportunity you wanted to address.</strong></p>
 <p><strong>Question:</strong> Is being more attractive associated with earning more, even after accounting for intelligence?</p>
 <p><strong>Model:</strong> model_fit &lt;- <code>lm(income ~ height + looks + iq, data = my_subset)</code></p>
-<p><strong>Baseline Results:</strong> According to the scatter plots, there doesn’t appear to be a linear relationship between income and the 3 predictors (height, looks, and IQ). Looks may have a more exponential relationship. All the predictors have a relatively low correlation to each other, so multicollinearity shouldn’t be a problem.</p>
+<p><strong>Baseline Results:</strong> According to the scatter plots, there doesn’t appear to be a linear relationship between income and the 3 predictors (height, looks, and IQ), but it is definitely a positive correlation. Looks may have a more exponential relationship. All the predictors have a relatively low correlation to each other, so multicollinearity shouldn’t be a problem.</p>
 <p><strong>Things to address:</strong></p>
 <ul>
 <li>We should add in a predictor for sex to account for the differences between men and women</li>
-<li>We should add in a predictor assosiated with weight since that tends to be assosiated with attractiveness, but weight is too general since an overweight person and a person with lots of muscle can have similar weights but very different physiques</li>
+<li>We should add in a predictor associated with weight since that also tends to be assosiated with attractiveness, but BMI is too general since an overweight person and a person with lots of muscle can have a similar BMI score but very different physiques</li>
 </ul>
 </section>
 <section id="substantive-prompts" class="level2">
@@ -2727,6 +2654,7 @@ font-size: 0.88rem;
 <section id="other-ai-use-if-any" class="level2">
 <h2 class="anchored" data-anchor-id="other-ai-use-if-any">Other AI use, if any</h2>
 <p>We used AI for syntax and formatting.</p>
+<p>Gemini was used in transforming the aesthetics of our ggplots.</p>
 
 
 </section>

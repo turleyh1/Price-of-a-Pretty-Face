@@ -38,7 +38,7 @@ p <- my_subset %>%
   summarise(across(everything(), n_distinct))
 # 2736 unique respid values, indicating all observations are of different people.
 
-write_csv(my_subset, "wls_subset.csv")
+write_csv(my_subset, "portfolio/wls_subset.csv")
 
 # Read in the data
 df <- read.csv("wls_subset.csv")

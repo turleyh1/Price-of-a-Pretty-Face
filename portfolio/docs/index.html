@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Bradley Swalberg, Heidi Turley, Henri Ly">
-<meta name="dcterms.date" content="2026-11-13">
+<meta name="dcterms.date" content="2026-12-01">
 <meta name="description" content="An analysis of whether perceived attractiveness is associated with income after accounting for height, IQ, sex, BMI, and waist circumference.">
 
 <title>The Price of a Pretty Face: Does Attractiveness Pay When Controlling for Intelligence? – STAT 330 Portfolio</title>
@@ -2557,80 +2557,7 @@ vertical-align: -.125em;
 <style>html{ scroll-behavior: smooth; }</style>
 
 
-<style type="text/css">:root {
---portfolio-navy: #17324d;
---portfolio-blue: #2f6f9f;
---portfolio-pale: #eef5fa;
---portfolio-border: #d7e0e7;
-}
-body {
-color: #202830;
-max-width: 100%;
-overflow-x: hidden;
-}
-h1, h2, h3 {
-color: var(--portfolio-navy);
-}
-h2 {
-border-bottom: 1px solid var(--portfolio-border);
-padding-bottom: 0.25rem;
-}
-.navbar {
-box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
-}
-.quarto-title-block .description {
-color: #465666;
-font-size: 1.05rem;
-}
-table {
-display: block;
-width: 100%;
-max-width: 100%;
-overflow-x: auto;
-border-color: var(--portfolio-border);
-}
-main,
-.content,
-#quarto-content {
-min-width: 0;
-max-width: 100%;
-}
-p,
-li,
-h1,
-h2,
-h3 {
-overflow-wrap: break-word;
-}
-thead {
-background: var(--portfolio-navy);
-color: white;
-}
-tbody tr:nth-child(even) {
-background: #f7f9fb;
-}
-blockquote {
-border-left: 4px solid var(--portfolio-blue);
-background: var(--portfolio-pale);
-padding: 0.85rem 1rem;
-}
-.callout {
-border-radius: 0.25rem;
-}
-@media (max-width: 768px) {
-body {
-font-size: 0.98rem;
-}
-.quarto-title h1.title {
-font-size: 1.85rem;
-line-height: 1.15;
-overflow-wrap: anywhere;
-}
-table {
-font-size: 0.88rem;
-}
-}
-</style>
+<style type="text/css">:root {--portfolio-navy: #17324d;--portfolio-blue: #2f6f9f;--portfolio-pale: #eef5fa;--portfolio-border: #d7e0e7;}body {color: #202830;max-width: 100%;overflow-x: hidden;}h1, h2, h3 {color: var(--portfolio-navy);}h2 {border-bottom: 1px solid var(--portfolio-border);padding-bottom: 0.25rem;}.navbar {box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);}.quarto-title-block .description {color: #465666;font-size: 1.05rem;}table {display: block;width: 100%;max-width: 100%;overflow-x: auto;border-color: var(--portfolio-border);}main,.content,#quarto-content {min-width: 0;max-width: 100%;}p,li,h1,h2,h3 {overflow-wrap: break-word;}thead {background: var(--portfolio-navy);color: white;}tbody tr:nth-child(even) {background: #f7f9fb;}blockquote {border-left: 4px solid var(--portfolio-blue);background: var(--portfolio-pale);padding: 0.85rem 1rem;}.callout {border-radius: 0.25rem;}@media (max-width: 768px) {body {font-size: 0.98rem;}.quarto-title h1.title {font-size: 1.85rem;line-height: 1.15;overflow-wrap: anywhere;}table {font-size: 0.88rem;}}</style>
 </head>
 
 <body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -2714,7 +2641,7 @@ font-size: 0.88rem;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">November 13, 2026</p>
+      <p class="date">December 1, 2026</p>
     </div>
   </div>
   
@@ -2727,31 +2654,27 @@ font-size: 0.88rem;
 
 
 <p><strong>Narrative word count:</strong> Replace with a number from 750 to 1,000.</p>
-<div class="callout callout-style-default callout-tip callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-Tip
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>This template suggests one way to tell the story. You may rename, combine, or reorder headings and add, remove, or move code chunks. Use plots, tables, selected model output, and prose in whatever combination best communicates your evidence. Keep every required part easy to find, use no more than four primary figures or tables, and delete this note and all bold prompts before submitting.</p>
-</div>
-</div>
 <section id="the-question" class="level2">
 <h2 class="anchored" data-anchor-id="the-question">The question</h2>
-<p>**Is being more attractive associated with earning more, even after accounting for intelligence? This matters for labor economists and HR professionals, since a salary bonus for looks that ability doesn’t explain could point to bias in the workplace. Our data comes from the Wisconsin Longitudinal Study, where each observation is a 1957 Wisconsin high school graduate. The response is annual income, and the predictors are perceived attractiveness, height, IQ, sex, BMI, and waist circumference.</p>
-<p>One important limitation is that attractiveness was rated from yearbook photos, so it is a subjective measure. The cohort is also a specific group from one place and time, which limits how far the results generalize.**</p>
+<p>Is being more attractive associated with earning more, even after accounting for intelligence? This matters for labor economists and HR professionals, since a salary bonus for looks that ability doesn’t explain could point to bias in the workplace. Our data comes from the Wisconsin Longitudinal Study, where each observation is a 1957 Wisconsin high school graduate. The response is annual income, and the predictors are perceived attractiveness, height, IQ, sex, BMI, and waist circumference.</p>
+<p>One important limitation is that attractiveness was rated from yearbook photos, so it is a subjective measure. The cohort is also a specific group from one place and time, which limits how far the results generalize.</p>
 </section>
 <section id="what-the-baseline-shows" class="level2">
 <h2 class="anchored" data-anchor-id="what-the-baseline-shows">What the baseline shows</h2>
 <p><strong>Describe and justify a simple course-based baseline regression model. Interpret the result that best establishes the rest of the story, including its direction, magnitude, scale, and uncertainty. Explain one limitation or unresolved pattern that motivates deeper analysis.</strong></p>
+<p>To establish a benchmark, we fit an additive ordinary least squares linear regression predicting annual income from all six predictors simultaneously.</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Show code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load packages and data, document preparation, and fit the baseline.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load packages and data, document preparation, and fit the baseline.</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyverse)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(scales)</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(car)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(patchwork)</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>my_data <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">&quot;../wls_subset.csv&quot;</span>) <span class="co"># Adjust to &quot;wls_subset.csv&quot; if stored inside portfolio/</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>baseline_fit <span class="ot">&lt;-</span> <span class="fu">lm</span>(income <span class="sc">~</span> height <span class="sc">+</span> looks <span class="sc">+</span> iq <span class="sc">+</span> sex <span class="sc">+</span> bmi <span class="sc">+</span> waist, <span class="at">data =</span> my_data)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
