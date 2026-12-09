@@ -6,7 +6,7 @@ date: last-modified
 description: "An analysis of whether perceived attractiveness is associated with income after accounting for height, IQ, sex, BMI, and waist circumference."
 ---
 
-**Narrative word count:** Replace with a number from 750 to 1,000.
+**Narrative word count:** ~900
 
 ## The question
 
