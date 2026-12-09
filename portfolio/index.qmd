@@ -12,11 +12,9 @@ description: "An analysis of whether perceived attractiveness is associated with
 
 Is being more attractive associated with earning more, even after accounting for intelligence? This matters for labor economists and HR professionals, since a salary bonus for looks that ability doesn't explain could point to bias in the workplace. Our data comes from the Wisconsin Longitudinal Study, where each observation is a 1957 Wisconsin high school graduate. The response is annual income, and the predictors are perceived attractiveness, height, IQ, sex, BMI, and waist circumference.
 
-One important limitation is that attractiveness was rated from yearbook photos, so it is a subjective measure. The cohort is also a specific group from one place and time, which limits how far the results generalize.
+One important limitation is that attractiveness was rated from yearbook photos, so it is a subjective measure. The cohort is also a specific group from one place and time, which limits how far the results generalize. We decided to ultimately make the lowest income bracket \\$15080, which was calculated by taking the federal minimum wage at the time this wave of the survey was conducted (2011) and multiplying it to account for a 40 hour work week with 52 weeks a year.
 
 ## What the baseline shows
-
-**Describe and justify a simple course-based baseline regression model. Interpret the result that best establishes the rest of the story, including its direction, magnitude, scale, and uncertainty. Explain one limitation or unresolved pattern that motivates deeper analysis.**
 
 To establish a benchmark, we fit an additive ordinary least squares linear regression predicting annual income from all six predictors simultaneously.
 
@@ -24,17 +22,18 @@ To establish a benchmark, we fit an additive ordinary least squares linear regre
 # Load packages and data, document preparation, and fit the baseline.
 library(tidyverse)
 library(scales)
+library(mgcv)
 library(car)
+library(xgboost)
 library(patchwork)
+set.seed(330)
 
 my_data <- read_csv("wls_subset.csv") 
 
 baseline_fit <- lm(income ~ height + looks + iq + sex + bmi + waist, data = my_data)
-
 ```
 
-Holding height, IQ, sex, BMI, and waist circumference constant, a one-unit increase in perceived attractiveness (measured on a 0–10 scale) is associated with an estimated **\$2,135.80** 
-increase in annual income ($\text{SE} = \text{\$}548.46$, $p = 0.0001$, $95\%\text{ CI}: [\text{\$}1,060.36,\ \text{\$}3,211.24]$).
+Holding height, IQ, sex, BMI, and waist circumference constant, a one-unit increase in perceived attractiveness (measured on a 0–10 scale) is associated with an estimated **\$2,135.80** increase in annual income ($\text{SE} = \text{\$}548.46$, $p = 0.0001$, $95\%\text{ CI}: [\text{\$}1,060.36,\ \text{\$}3,211.24]$).
 
 One limitation to this is that the normality and equal variance assumption is violated as there is severe right-skewedness in income.
 
@@ -83,59 +82,122 @@ my_data |>
   )
 ```
 
-## Going beyond the baseline
-
-**Use two STAT 330 method families. Give each part a descriptive heading that states the question or finding, not an assignment label. Explain why you chose each method, how you checked it, and what it adds to the answer.**
-
 ### Does modeling percentage increases via log-income improve the fit?
 
 Because annual income is heavily right-skewed, we used a log transform to turn our model into log-level. Now, the coefficients represent proportional percentage changes rather than fixed dollar shifts across all pay brackets
 
-**Present one method and its most useful evidence.**
-
 ```{r}
-# Analysis code for this part.
 log_fit <- lm(log(income) ~ height + looks + iq + sex + bmi + waist, data = my_data)
 
 base_s <- summary(baseline_fit)$coefficients
 log_s  <- summary(log_fit)$coefficients
 pct    <- (exp(coef(log_fit)) - 1) * 100
 
-
 model_comp <- tibble(
-  Predictor = c("Intercept", "Height (in)", "Attractiveness (0–10)", "IQ Score", "Female (vs. Male)", "BMI (z-score)", "Waist (in)"),
-  `Baseline ($)` = sprintf("$%.2f (p = %.3g)", base_s[, 1], base_s[, 4]),
+  Predictor = c(
+    "Intercept", "Height (in)", "Attractiveness (0–10)",
+    "IQ Score", "Female (vs. Male)", "BMI (z-score)", "Waist (in)"),
+  `Baseline ($)` = sprintf("\\$%.2f (p = %.3g)", base_s[, 1], base_s[, 4]),
   `Log-Level` = sprintf("%.4f (p = %.3g)", log_s[, 1], log_s[, 4]),
   `Log-Level % Change` = c("—", sprintf("%+.2f%%", pct[-1]))
 )
 
 knitr::kable(
   model_comp,
+  format = "markdown",
   caption = "Comparison of Baseline Linear Model and Log-Level Model"
 )
 ```
 
-### Replace with another question or finding
+### Does the log-level specification improve explanatory power and out-of-sample stability without overfitting?
 
-**Present a method from a different family and its most useful evidence. Combine this with the preceding subsection if that creates a clearer story.**
+While coefficient signs tell us whether attractiveness matters, model selection and validation methods tell us whether the log-level specification genuinely explains more variation in the data. To evaluate model quality across distinct criteria, we compare `baseline_fit` and `log_fit` using scale-free goodness-of-fit statistics ($R^2$, Adjusted $R^2$, and the overall $F$-statistic) alongside 10-fold cross-validated RMSE to check for overfitting. Because AIC, BIC, and RMSE depend on the units of the response variable, we evaluate those metrics within each response scale rather than comparing raw dollar values directly against log-dollar values, and we also test whether dropping non-significant body-composition predictors (`bmi` and `waist`) improves AIC and BIC on the log scale.
 
 ```{r}
-# Analysis code for this part.
+#| label: tbl-model-selection
+#| tbl-cap: "Model selection and fit comparison between the baseline linear model (`baseline_fit`, USD scale), log-level model (`log_fit`, log-USD scale) and log-level reduced model (`log_reduced_fit`, log-USD scale)."
+
+x_cols <- c("height", "looks", "iq", "sex", "bmi", "waist")
+folds <- sample(rep(1:10, length.out = nrow(my_data)))
+log_reduced_fit <- lm(log(income) ~ height + looks + iq + sex, data = my_data)
+
+base_sum <- summary(baseline_fit)
+log_sum  <- summary(log_fit)
+log_reduced_sum <- summary(log_reduced_fit)
+
+# 10-fold CV RMSE for baseline_fit and log_fit
+base_cv_rmse <- mean(purrr::map_dbl(1:10, function(k) {
+  m <- lm(income ~ height + looks + iq + sex + bmi + waist, data = my_data[folds != k, ])
+  sqrt(mean((my_data$income[folds == k] - predict(m, newdata = my_data[folds == k, ]))^2))
+}))
+
+log_cv_rmse <- mean(purrr::map_dbl(1:10, function(k) {
+  m <- lm(log(income) ~ height + looks + iq + sex + bmi + waist, data = my_data[folds != k, ])
+  sqrt(mean((log(my_data$income[folds == k]) - predict(m, newdata = my_data[folds == k, ]))^2))
+}))
+
+# Same-scale subset comparison on log(income): full vs. reduced (dropping BMI & waist)
+log_reduced_cv_rmse <- mean(purrr::map_dbl(1:10, function(k) {
+  m <- lm(log(income) ~ height + looks + iq + sex, data = my_data[folds != k, ])
+  sqrt(mean((log(my_data$income[folds == k]) - predict(m, newdata = my_data[folds == k, ]))^2))
+}))
+
+model_selection_tbl <- tibble::tibble(
+  Metric = c(
+    "Response Scale",
+    "10-Fold CV RMSE",
+    "In-Sample RMSE",
+    "AIC",
+    "BIC",
+    "R-squared",
+    "Adjusted R-squared",
+    "F-statistic"
+  ),
+  `Baseline OLS (baseline_fit)` = c(
+    "USD ($)",
+    sprintf("$%.2f", base_cv_rmse),
+    sprintf("$%.2f", sqrt(mean(residuals(baseline_fit)^2))),
+    sprintf("%.2f", AIC(baseline_fit)),
+    sprintf("%.2f", BIC(baseline_fit)),
+    sprintf("%.4f", base_sum$r.squared),
+    sprintf("%.4f", base_sum$adj.r.squared),
+    sprintf("%.2f", unname(base_sum$fstatistic["value"]))
+  ),
+  `Log-Level OLS (log_fit)` = c(
+    "log(USD)",
+    sprintf("%.4f", log_cv_rmse),
+    sprintf("%.4f", sqrt(mean(residuals(log_fit)^2))),
+    sprintf("%.2f", AIC(log_fit)),
+    sprintf("%.2f", BIC(log_fit)),
+    sprintf("%.4f", log_sum$r.squared),
+    sprintf("%.4f", log_sum$adj.r.squared),
+    sprintf("%.2f", unname(log_sum$fstatistic["value"]))
+  )
+  ,
+  `Log-Level Reduced OLS (log_reduced_fit)` = c(
+    "log(USD)",
+    sprintf("%.4f", log_reduced_cv_rmse),
+    sprintf("%.4f", sqrt(mean(residuals(log_reduced_fit)^2))),
+    sprintf("%.2f", AIC(log_reduced_fit)),
+    sprintf("%.2f", BIC(log_reduced_fit)),
+    sprintf("%.4f", log_reduced_sum$r.squared),
+    sprintf("%.4f", log_reduced_sum$adj.r.squared),
+    sprintf("%.2f", unname(log_reduced_sum$fstatistic["value"]))
+  )
+)
+
+knitr::kable(model_selection_tbl, format = "markdown", align = c("l", "r", "r", "r"))
 ```
+
+Moving from raw dollars (`baseline_fit`) to log-income (`log_fit`) nearly doubles the proportion of explained variation in earnings, raising $R^2$ from **0.0768** to **0.1340** (Adjusted $R^2$ from **0.0748** to **0.1321**) and nearly doubling the overall $F$-statistic from **37.83** to **70.35**. Because AIC, BIC, and RMSE depend on the units of the response variable, those metrics can only be compared directly on the same scale between `log_fit` and `log_reduced_fit`. Dropping the statistically insignificant `bmi` and `waist` predictors produces a simpler model that explains the same systematic variation using fewer parameters, reducing unnecessary complexity and the risk of overfitting without sacrificing out-of-sample accuracy. Both log-level models achieve an identical 10-fold cross-validated RMSE of **0.5839** (closely matching their in-sample RMSEs of **0.5843** and **0.5846**, which confirms neither model overfits), while `log_reduced_fit` improves complexity-penalized fit by lowering AIC (**4839.87** to **4838.94**), reducing BIC by nearly 13 points (**4887.19** to **4874.42**), and increasing the $F$-statistic to **104.73** with virtually no loss in $R^2$ (**0.1330**).
 
 ## A new direction with AI
 
-**Explain the need revealed by your preliminary course-based work, the extension you implemented with AI support, and what it contributes to the same research question. Show its substantive result on this page and summarize your independent checks. If the extension is an untaught comparator, evaluate it against the core course-based model. Link to the AI-use record instead of placing a transcript here.**
-
 ```{r}
-# Implement the verified extension or show its most useful result.
 #| fig-width: 8.5
 #| fig-height: 4
 #| fig-cap: "Figure 3: Out-of-sample 10-fold cross-validated RMSE and MAE predicting log(income) across an intercept-only baseline, our core STAT 330 log-level OLS model, a REML-penalized GAM, and regularized shallow XGBoost."
-
-set.seed(330)
-folds <- sample(rep(1:10, length.out = nrow(my_data)))
-x_cols <- c("height", "looks", "iq", "sex", "bmi", "waist")
+# Implement the verified extension or show its most useful result.
 
 cv_benchmark <- map_dfr(1:10, function(k) {
   train_df <- my_data[folds != k, ]
@@ -228,11 +290,12 @@ Details are in the [AI-use record](ai-use.qmd).
 
 ## What this means
 
-**Answer the research question directly. Distinguish statistical evidence from practical importance, state the most consequential limitations, and suggest one sensible next step. Avoid causal claims unless the study design supports them.**
+Perceived attractiveness shows a statistically significant positive association with annual income even after accounting for intelligence, height, and sex. Log-transforming earnings addresses severe right-skewness and nearly doubles explained variation ($R^2 = 0.1330$ in the reduced log-level model vs. $0.0768$ in the raw-dollar baseline), with each one-unit increase on the 0–10 attractiveness scale corresponding to roughly a **3.6% increase** in annual income. Comparing model selection criteria, we choose the **Log-Level Reduced OLS** model—dropping the statistically insignificant `bmi` and `waist` predictors—because it achieves the lowest AIC ($4838.94$), the lowest BIC ($4874.42$), and the highest overall $F$-statistic ($104.73$) while maintaining the exact same 10-fold cross-validated RMSE ($0.5839$) as the full six-predictor specification and outperforming more complex non-linear alternatives.
+
+In practical terms, moving up two points in perceived attractiveness translates to roughly a 7.3% earnings premium, which is a meaningful difference over a career. However, physical and cognitive traits together still leave about 87% of total income variation unexplained. Because this observational study relies on subjective yearbook photo ratings from a single cohort of 1957 Wisconsin high school graduates and lacks controls for occupation, industry, or educational attainment, these findings reflect a robust association rather than a direct causal effect of appearance on pay. A sensible next step is to incorporate occupational sector and years of schooling into the reduced log-level specification to test whether the attractiveness premium operates through career sorting or persists within identical job roles.
 
 ## Data and code
 
 - **Data:** Wisconsin Longitudinal Study, <https://researchers.wls.wisc.edu/documentation/>. Herd, P., Carr, D., & Roan, C. (2014). *International Journal of Epidemiology*, 43, 34–41.
 - **Repository:** <https://github.com/turleyh1/Price-of-a-Pretty-Face>
 - [AI-use record](ai-use.qmd)
-- **Other sources:** Cite package documentation, articles, code, and other sources that materially informed the work.
