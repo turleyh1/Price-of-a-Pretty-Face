@@ -285,7 +285,7 @@ ggplot(cv_summary, aes(x = Model, y = Error, fill = Model)) +
   )
 ```
 
-While all three models substantially improve upon an intercept-only baseline ($\text{RMSE} = 0.628$), our core **log-level OLS model achieves the lowest out-of-sample error** ($\text{RMSE} = 0.585$, $\text{MAE} = 0.449$), marginally outperforming both the REML-penalized GAM ($\text{RMSE} = 0.586$, $\text{MAE} = 0.450$) and regularized XGBoost ($\text{RMSE} = 0.587$, $\text{MAE} = 0.451$). This confirms that once earnings are log-transformed, the effects of attractiveness, height, and IQ are genuinely linear and additive—flexible splines and tree interactions add variance without improving generalization. We verified these results against official `mgcv` and `xgboost` documentation and confirmed identical model rankings across an independent random seed (`set.seed(2026)`: $\text{RMSE} = 0.584$, $0.585$, and $0.586$).
+While all three models substantially improve upon an intercept-only baseline ($\text{RMSE} = 0.628$), our core **log-level OLS model ties the penalized GAM for the lowest out-of-sample error** ($\text{RMSE} = 0.584$, $\text{MAE} = 0.449$), marginally outperforming the regularized XGBoost ($\text{RMSE} = 0.586$, $\text{MAE} = 0.451$). This confirms that once earnings are log-transformed, the effects of attractiveness, height, and IQ are genuinely linear and additive—flexible splines and tree interactions add variance without improving generalization. We verified these results against official `mgcv` and `xgboost` documentation and confirmed identical model rankings across an independent random seed (`set.seed(2026)`: $\text{RMSE} = 0.584$, $0.584$, and $0.586$).
 
 Details are in the [AI-use record](ai-use.qmd).
 
