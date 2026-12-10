@@ -189,9 +189,10 @@ model_selection_tbl <- tibble::tibble(
 knitr::kable(model_selection_tbl, format = "markdown", align = c("l", "r", "r", "r"))
 ```
 
-Moving from raw dollars (`baseline_fit`) to log-income (`log_fit`) nearly doubles the proportion of explained variation in earnings, raising $R^2$ from **0.0768** to **0.1340** (Adjusted $R^2$ from **0.0748** to **0.1321**) and nearly doubling the overall $F$-statistic from **37.83** to **70.35**. Because AIC, BIC, and RMSE depend on the units of the response variable, those metrics can only be compared directly on the same scale between `log_fit` and `log_reduced_fit`. Dropping the statistically insignificant `bmi` and `waist` predictors produces a simpler model that explains the same systematic variation using fewer parameters, reducing unnecessary complexity and the risk of overfitting without sacrificing out-of-sample accuracy. Both log-level models achieve an identical 10-fold cross-validated RMSE of **0.5839** (closely matching their in-sample RMSEs of **0.5843** and **0.5846**, which confirms neither model overfits), while `log_reduced_fit` improves complexity-penalized fit by lowering AIC (**4839.87** to **4838.94**), reducing BIC by nearly 13 points (**4887.19** to **4874.42**), and increasing the $F$-statistic to **104.73** with virtually no loss in $R^2$ (**0.1330**).
+Moving from raw dollars (`baseline_fit`) to log-income (`log_fit`) nearly doubles the proportion of explained variation in earnings, raising $R^2$ from **0.0768** to **0.1340** (Adjusted $R^2$ from **0.0748** to **0.1321**) and nearly doubling the overall $F$-statistic from **37.83** to **70.35**. Because AIC, BIC, and RMSE depend on the units of the response variable, those metrics can only be compared directly on the same scale between `log_fit` and `log_reduced_fit`. Dropping the statistically insignificant `bmi` and `waist` predictors produces a simpler model that explains the same systematic variation using fewer parameters, reducing unnecessary complexity and the risk of overfitting without sacrificing out-of-sample accuracy. Both log-level models achieve an identical 10-fold cross-validated RMSE of **0.5839** (closely matching their in-sample RMSEs of **0.5843** and **0.5846**, which confirms neither model overfits), while `log_reduced_fit` improves complexity-penalized fit by lowering AIC (**4839.87** to **4838.94**), reducing BIC by nearly 13 points (**4887.19** to **4874.42**), and increasing the $F$-statistic to from **70.35 to 104.73** with virtually no loss in $R^2$ (**0.1330 from 0.1340**).
 
 ## A new direction with AI
+In an attempt to maximize out-of-sample performance, we decided to use AI to investigate any complex non-linearities that go beyond the scope of this class. We decided to fit and cross validate two new kinds of models: a penalized generalized additive model and a regularized shallow gradient boosted tree. 
 
 ```{r}
 #| fig-width: 8.5
@@ -296,6 +297,6 @@ In practical terms, moving up two points in perceived attractiveness translates 
 
 ## Data and code
 
-- **Data:** Wisconsin Longitudinal Study, <https://researchers.wls.wisc.edu/documentation/>. Herd, P., Carr, D., & Roan, C. (2014). *International Journal of Epidemiology*, 43, 34–41.
+- **Data:** Wisconsin Longitudinal Study, <https://researchers.wls.wisc.edu/front-page/data/>. Herd, P., Carr, D., & Roan, C. (2014). *International Journal of Epidemiology*, 43, 34–41.
 - **Repository:** <https://github.com/turleyh1/Price-of-a-Pretty-Face>
 - [AI-use record](ai-use.qmd)
