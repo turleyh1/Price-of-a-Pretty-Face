@@ -4,79 +4,130 @@ description: "A concise record of AI-supported work on this project."
 author: "Heidi Turley, Henri Ly, Bradley Swalberg"
 ---
 
-This page is a work log, not a second report.
-
 ## Starting point
 
-- **AI systems and dates:** Claude and Gemini (October–December 2026).
+- **AI systems and dates:** Claude and Gemini (October to December 2026).
 - **Question:** Is being more attractive associated with earning more, even after accounting for cognitive ability (IQ), height, sex, BMI, and waist circumference?
-- **Core course-based model:** `log_fit <- lm(log(income) ~ height + looks + iq + sex + bmi + waist, data = my_data)` ($N = 2,736$ unique WLS participants).
-- **Baseline & log-level results:** In the untransformed linear model ($R^2 = 0.0768$), each 1-point increase in attractiveness (0–10 scale) is associated with $+\$2,135.80$ in annual income ($p = 0.0001$), but residuals are heavily right-skewed. Log-transforming income nearly doubles explained variance ($R^2 = 0.1340$), showing a $+3.59\%$ income increase per unit of attractiveness ($95\%\text{ CI}: [2.24\%,\ 4.96\%]$, $p = 1.47 \times 10^{-7}$), $+1.59\%$ per inch of height ($95\%\text{ CI}: [0.71\%,\ 2.48\%]$, $p = 0.0004$), and $+0.90\%$ per IQ point ($95\%\text{ CI}: [0.75\%,\ 1.06\%]$, $p < 2 \times 10^{-16}$).
-- **Opportunity to address:** We want to test more advanced predictive modeling methods to see whether we can achieve stronger out-of-sample predictive accuracy than our log-level model.
+- **Core course-based model:** `log_fit <- lm(log(income) ~ height + looks + iq + sex + bmi + waist, data = my_data)`, fit on $N = 2,736$ unique WLS participants.
+- **Baseline and log-level results:** In the untransformed linear model, each 1-point increase in attractiveness (0 to 10 scale) is associated with $+\$2,135.80$ in annual income ($p = 0.0001$), but the residuals are heavily right-skewed. After log-transforming income, one more attractiveness point is associated with a $+3.59\%$ increase in income ($95\%\text{ CI}: [2.24\%,\ 4.96\%]$, $p = 1.47 \times 10^{-7}$). Height is associated with $+1.59\%$ per inch ($95\%\text{ CI}: [0.71\%,\ 2.48\%]$, $p = 0.0004$) and IQ with $+0.90\%$ per point ($95\%\text{ CI}: [0.75\%,\ 1.06\%]$, $p < 2 \times 10^{-16}$).
+- **Opportunity to address:** We wanted to test more advanced predictive methods to see whether any of them could beat the out-of-sample accuracy of our log-level model.
 
 ## Substantive prompts
 
-Paste the exact prompts that shaped the extension. Include the customized extension-selection prompt from the checkpoint and any important implementation follow-ups. Delete unused prompt blocks.
+The prompt below is the one that shaped the extension. We sent it to Gemini.
 
 > Are there any complex predictive model(s) that we have not learned so far in our stat 330 class (OLS, log, splines & bases) that you think would work better in terms of prediction than our log-level model? And how would we implement it/them?
 
-Gemini's answer:
+::: {.callout-note collapse="true"}
+## Gemini's answer (click to expand)
 
-Because your dataset has $N = 2,736$ continuous tabular observations across 6 predictors (height, looks, iq, sex, bmi, waist) with a moderate signal-to-noise ratio ($R^2 = 0.1340$ on log(income)), two beyond-course model families are best suited to test whether complex non-linearities and multi-way interactions improve out-of-sample prediction over your log-level OLS model: (1) Penalized Generalized Additive Models (mgcv::gam) and (2) Regularized Shallow Gradient Boosted Trees (xgboost). Both can be evaluated cleanly against log_fit using out-of-sample 10-fold cross-validated RMSE and MAE on the exact same log(income) scale.
+Because your dataset has $N = 2,736$ continuous tabular observations across 6 predictors (height, looks, iq, sex, bmi, waist) with a moderate signal-to-noise ratio ($R^2 = 0.1340$ on log(income)), two beyond-course model families are best suited to test whether complex non-linearities and multi-way interactions improve out-of-sample prediction over your log-level OLS model: (1) Penalized Generalized Additive Models (`mgcv::gam`) and (2) Regularized Shallow Gradient Boosted Trees (`xgboost`). Both can be evaluated cleanly against `log_fit` using out-of-sample 10-fold cross-validated RMSE and MAE on the exact same log(income) scale.
 
-1.  Why These Two Models Fit Your Data Better Than Unregularized Trees In low-dimensional continuous tabular data ($p = 6$), unpruned decision trees or default Random Forests often perform worse than linear regression because step-function splits overfit noise when \~87% of income variation is driven by unobserved factors (like occupation and education). The two strongest beyond-course alternatives avoid that trap in different ways:Option 1: Penalized Generalized Additive Model (mgcv::gam with REML)How it works: Unlike fixed-knot splines (ns()/bs()), mgcv::gam() uses penalized thin-plate regression splines (s()) and tensor-product interaction smooths (ti()) whose smoothness penalties are estimated automatically via Restricted Maximum Likelihood (REML). If a relationship is truly linear, REML shrinks the curvature penalty back to a straight line; if genuine curvature or an interaction surface exists (such as ti(iq, by = sex) or ti(bmi, waist)), it captures it smoothly without manual knot placement.Connection to STAT 330: Directly extends your log-level model (log(income)) by testing whether smooth non-linearities and continuous interaction surfaces outperform linear slopes.Option 2: Regularized Shallow Gradient Boosted Trees (xgboost)How it works: Builds an ensemble of shallow decision trees (max_depth = 2 or 3) sequentially, where each new tree fits the residual errors of the previous ensemble using a small learning rate (eta = 0.03), L1/L2 leaf regularization (alpha, lambda), subsampling (subsample = 0.8), and cross-validated early stopping. Limiting tree depth to 2–3 captures two-way and three-way interactions (e.g., sex × iq × height) without memorizing individual noisy salaries.Connection to STAT 330: Serves as a pure non-parametric machine learning comparator evaluated on the exact same outcome (log(income)) and 10-fold CV split as your STAT 330 model.
+**1. Why these two models fit your data better than unregularized trees**
 
-2.  How to Implement and Compare Both in R Run this benchmark script in R to evaluate Log-Level OLS, Penalized GAM, and Regularized XGBoost head-to-head on identical 10-fold cross-validation splits: R library(tidyverse) library(mgcv) library(xgboost)
+In low-dimensional continuous tabular data ($p = 6$), unpruned decision trees or default Random Forests often perform worse than linear regression because step-function splits overfit noise when ~87% of income variation is driven by unobserved factors (like occupation and education). The two strongest beyond-course alternatives avoid that trap in different ways:
 
-set.seed(330) folds \<- sample(rep(1:10, length.out = nrow(my_data)))
+- **Option 1: Penalized Generalized Additive Model (`mgcv::gam` with REML).** *How it works:* Unlike fixed-knot splines (`ns()`/`bs()`), `mgcv::gam()` uses penalized thin-plate regression splines (`s()`) and tensor-product interaction smooths (`ti()`) whose smoothness penalties are estimated automatically via Restricted Maximum Likelihood (REML). If a relationship is truly linear, REML shrinks the curvature penalty back to a straight line; if genuine curvature or an interaction surface exists (such as `ti(iq, by = sex)` or `ti(bmi, waist)`), it captures it smoothly without manual knot placement. *Connection to STAT 330:* Directly extends your log-level model (`log(income)`) by testing whether smooth non-linearities and continuous interaction surfaces outperform linear slopes.
+- **Option 2: Regularized Shallow Gradient Boosted Trees (`xgboost`).** *How it works:* Builds an ensemble of shallow decision trees (`max_depth = 2` or `3`) sequentially, where each new tree fits the residual errors of the previous ensemble using a small learning rate (`eta = 0.03`), L1/L2 leaf regularization (`alpha`, `lambda`), subsampling (`subsample = 0.8`), and cross-validated early stopping. Limiting tree depth to 2 to 3 captures two-way and three-way interactions (e.g., sex × iq × height) without memorizing individual noisy salaries. *Connection to STAT 330:* Serves as a pure non-parametric machine learning comparator evaluated on the exact same outcome (`log(income)`) and 10-fold CV split as your STAT 330 model.
+
+**2. How to implement and compare both in R**
+
+Run this benchmark script in R to evaluate Log-Level OLS, Penalized GAM, and Regularized XGBoost head-to-head on identical 10-fold cross-validation splits:
+
+```r
+library(tidyverse)
+library(mgcv)
+library(xgboost)
+
+set.seed(330)
+folds <- sample(rep(1:10, length.out = nrow(my_data)))
 
 # Matrix helper for xgboost (all 6 predictors are already numeric)
+x_cols <- c("height", "looks", "iq", "sex", "bmi", "waist")
 
-x_cols \<- c("height", "looks", "iq", "sex", "bmi", "waist")
+cv_benchmark <- map_dfr(1:10, function(k) {
+  train_df <- my_data[folds != k, ]
+  test_df  <- my_data[folds == k, ]
 
-cv_benchmark \<- map_dfr(1:10, function(k) { train_df \<- my_data\[folds != k, \] test_df \<- my_data\[folds == k, \]
+  # 1. Core STAT 330 Log-Level OLS
+  ols_m <- lm(log(income) ~ height + looks + iq + sex + bmi + waist, data = train_df)
+  pred_ols <- predict(ols_m, newdata = test_df)
 
-\# 1. Core STAT 330 Log-Level OLS ols_m \<- lm(log(income) \~ height + looks + iq + sex + bmi + waist, data = train_df) pred_ols \<- predict(ols_m, newdata = test_df)
+  # 2. Penalized GAM with REML smoothness selection & interaction surfaces
+  gam_m <- gam(
+    log(income) ~ s(height) + s(looks, k = 8) + s(iq) + sex + s(bmi) + s(waist) +
+      s(iq, by = sex) + ti(bmi, waist),
+    data = train_df,
+    method = "REML"
+  )
+  pred_gam <- as.numeric(predict(gam_m, newdata = test_df))
 
-\# 2. Penalized GAM with REML smoothness selection & interaction surfaces gam_m \<- gam( log(income) \~ s(height) + s(looks, k = 8) + s(iq) + sex + s(bmi) + s(waist) + s(iq, by = sex) + ti(bmi, waist), data = train_df, method = "REML" ) pred_gam \<- as.numeric(predict(gam_m, newdata = test_df))
+  # 3. Regularized Shallow XGBoost
+  dtrain <- xgb.DMatrix(data = as.matrix(train_df[, x_cols]), label = log(train_df$income))
+  dtest  <- xgb.DMatrix(data = as.matrix(test_df[, x_cols]))
 
-\# 3. Regularized Shallow XGBoost dtrain \<- xgb.DMatrix(data = as.matrix(train_df\[, x_cols\]), label = log(train_df\$income)) dtest \<- xgb.DMatrix(data = as.matrix(test_df\[, x_cols\]))
+  xgb_m <- xgb.train(
+    params = list(
+      objective = "reg:squarederror",
+      max_depth = 2,
+      eta = 0.03,
+      subsample = 0.8,
+      colsample_bytree = 0.8,
+      reg_lambda = 5,
+      reg_alpha = 1
+    ),
+    data = dtrain,
+    nrounds = 250,
+    verbose = 0
+  )
+  pred_xgb <- predict(xgb_m, dtest)
 
-xgb_m \<- xgb.train( params = list( objective = "reg:squarederror", max_depth = 2, eta = 0.03, subsample = 0.8, colsample_bytree = 0.8, reg_lambda = 5, reg_alpha = 1 ), data = dtrain, nrounds = 250, verbose = 0 ) pred_xgb \<- predict(xgb_m, dtest)
-
-y_true \<- log(test_df\$income) tibble( fold = k, OLS_RMSE = sqrt(mean((y_true - pred_ols)\^2)), GAM_RMSE = sqrt(mean((y_true - pred_gam)\^2)), XGB_RMSE = sqrt(mean((y_true - pred_xgb)\^2)), OLS_MAE = mean(abs(y_true - pred_ols)), GAM_MAE = mean(abs(y_true - pred_gam)), XGB_MAE = mean(abs(y_true - pred_xgb)) ) })
+  y_true <- log(test_df$income)
+  tibble(
+    fold = k,
+    OLS_RMSE = sqrt(mean((y_true - pred_ols)^2)),
+    GAM_RMSE = sqrt(mean((y_true - pred_gam)^2)),
+    XGB_RMSE = sqrt(mean((y_true - pred_xgb)^2)),
+    OLS_MAE  = mean(abs(y_true - pred_ols)),
+    GAM_MAE  = mean(abs(y_true - pred_gam)),
+    XGB_MAE  = mean(abs(y_true - pred_xgb))
+  )
+})
 
 # Summary table of out-of-sample CV performance
+cv_benchmark |> summarise(across(-fold, mean)) |> round(4)
+```
 
-cv_benchmark \|\> summarise(across(-fold, mean)) \|\> round(4) 3. How to Interpret & Verify the Results Interpreting the winner: Compare OLS_RMSE (\~0.5854) against GAM_RMSE and XGB_RMSE. If GAM or XGBoost achieves a lower out-of-sample RMSE and MAE, inspect summary(gam_m) (effective degrees of freedom edf \> 1 shows which predictors are genuinely curved) or xgb.importance(model = xgb_m) to see where the extra predictive accuracy comes from. Conversely, if OLS ties or beats both, that provides rigorous evidence that linear log-slopes already extract the full predictable signal from these six traits.Two independent verification checks for your log:Official package documentation & parameter check: Verify mgcv::gam(..., method = "REML") smoothness penalties and xgboost::xgb.train() shrinkage/depth regularization against the official CRAN reference manuals (Wood, 2017; Chen & Guestrin, 2016). Repeated-seed CV & null-baseline check: Re-run the cross-validation loop with a second independent random seed (set.seed(2026)) and compare all three models against an intercept-only null model (sd(log(my_data\$income))) to confirm the accuracy rankings are reproducible across fold partitions.
+**3. How to interpret and verify the results**
 
-### END 
+*Interpreting the winner:* Compare `OLS_RMSE` (~0.5854) against `GAM_RMSE` and `XGB_RMSE`. If GAM or XGBoost achieves a lower out-of-sample RMSE and MAE, inspect `summary(gam_m)` (effective degrees of freedom edf > 1 shows which predictors are genuinely curved) or `xgb.importance(model = xgb_m)` to see where the extra predictive accuracy comes from. Conversely, if OLS ties or beats both, that provides rigorous evidence that linear log-slopes already extract the full predictable signal from these six traits.
+
+*Two independent verification checks for your log:*
+
+- **Official package documentation and parameter check:** Verify `mgcv::gam(..., method = "REML")` smoothness penalties and `xgboost::xgb.train()` shrinkage/depth regularization against the official CRAN reference manuals (Wood, 2017; Chen & Guestrin, 2016).
+- **Repeated-seed CV and null-baseline check:** Re-run the cross-validation loop with a second independent random seed (`set.seed(2026)`) and compare all three models against an intercept-only null model (`sd(log(my_data$income))`) to confirm the accuracy rankings are reproducible across fold partitions.
+:::
 
 ## My decisions
 
-- **Accepted:** We accepted the head-to-head 10-fold cross-validation comparing REML-penalized Generalized Additive Model and a regularized shallow Gradient Boosted Tree against our log-level using out-of-sample RMSE and MAE.
-- **Changed:** To stay within the maximum four plot requirement, we did not print multiple cross-validation tables and hyperparameter tuning grids but instead condensed the results into one clean figure.
-- **Rejected or corrected:**
+- **Accepted:** We accepted the head-to-head 10-fold cross-validation that compares a REML-penalized generalized additive model and a regularized shallow gradient boosted tree against our log-level model, using out-of-sample RMSE and MAE on the log(income) scale.
+- **Changed:** We added an intercept-only model, refit on each training fold, as a no-predictor reference point. We also condensed the results into one figure instead of printing several cross-validation tables and tuning grids, so the case study stays within the four-display limit.
+- **Rejected or corrected:** Gemini's description mentioned cross-validated early stopping for XGBoost, but we kept a fixed 250 rounds with conservative settings to keep the comparison simple. It also wrote the interaction as `ti(iq, by = sex)`, which is not a valid tensor term, so we used `s(iq, by = sex)` as in its script.
 
-**Connection to the final case study:** Identify where the extension's method and result appear on the final page and how they strengthen the course-based analysis.
+**Connection to the final case study:** The extension appears in the "A new direction with AI" section of the case study, where Figure 3 compares the 10-fold cross-validated RMSE and MAE of the intercept-only baseline, our log-level OLS model, the penalized GAM, and regularized XGBoost on the same folds and the same log(income) scale. Our core analysis uses a linear log-level model, which assumes the predictors act linearly and additively. The extension tests that assumption directly. Neither flexible model beat the log-level OLS model out of sample, since the GAM tied it and XGBoost came out slightly behind, so we kept the simpler model that gives the percentage interpretation of attractiveness used in the conclusion. The extension does not replace the course-based analysis. It checks that the analysis was not leaving predictive signal on the table.
 
 ## Independent verification
 
-1.  **Check and result:** Went to the official CRAN reference manuals to see what mgcv::gam() and xgboost::xgb.train() do and if they were appropiate for this context. Sure enough, mgcv::gam() is used for thin-plate spline smoothness selection and xgboost::xgb.train() is for shrinkage/depth regularization, both of which are suitable for this analysis.
-2.  **Check and result:** Re-ran the 10-fold cross-validation with a new seet (`set.seed(2026)`) to check if the results could be from random fold fitting. Both seeds produced identical error rankings (`OLS`: $0.584$ vs. $0.585$, `GAM`: $0.585$ vs. $0.586$, `XGBoost`: $0.586$ vs. $0.587$; $\text{MAE} = 0.449$, $0.450$, $0.451$ on both seeds).
-
-Link or cite verification sources where appropriate. A second AI response does not count as independent verification.
-
-https://CRAN.R-project.org/package=mgcv https://CRAN.R-project.org/package=xgboost
+1. **Check and result:** We read the official CRAN documentation for [mgcv](https://CRAN.R-project.org/package=mgcv) and [xgboost](https://CRAN.R-project.org/package=xgboost) to confirm that the settings we used do what Gemini said. In mgcv, `method = "REML"` estimates the smoothing penalties automatically and `s()` uses penalized thin plate splines by default, so a term can shrink toward a straight line when the data do not support curvature. In xgboost, `max_depth`, `eta`, `subsample`, `colsample_bytree`, `reg_lambda`, and `reg_alpha` are documented parameters for tree depth, shrinkage, sampling, and L2 and L1 penalties, and `reg:squarederror` is the appropriate objective for a continuous response. This confirms the settings are valid and suited to this problem.
+2. **Check and result:** We re-ran the 10-fold cross-validation with a second seed (set.seed(2026)) to check that the results did not depend on one random fold split. With seed 330 the RMSEs were 0.584 for OLS, 0.584 for the GAM, and 0.586 for XGBoost (MAE of 0.449, 0.449, and 0.451). With seed 2026 they were 0.584, 0.585, and 0.586 (MAE of 0.449, 0.450, and 0.451). The ordering held on both seeds: OLS was lowest or tied for lowest, the GAM was within 0.001 of it, and XGBoost was slightly worse. Differences between the three models were tiny on both seeds, so none of them clearly beats the simple log-level model.
 
 ## Remaining limitation
 
-We haven't evaluated the possibility of interaction between variables.
+We did not tune the GAM or XGBoost settings (for example tree depth, number of rounds, or basis size), so a better tuned flexible model might do slightly better than what we report. We also did not test an interaction between attractiveness and sex directly, since the only interactions in the GAM were IQ by sex and BMI by waist.
 
-## Other AI use, if any
+## Other AI use
 
-## Other AI use, if any
-
-- Exploratory variable brainstorming & workflow debugging: Used Claude during early project to identify relevant covariates (`sex`, `bmi`, and `waist` circumference) and to resolve relative file paths and Quarto LaTeX currency escaping (`\$`).
-- Visualization aesthetics: Used Gemini make the ggplots more aesthetic
-- Table formatting: Used Gemini to structure `knitr::kable()` summary output with rounded coefficients, $p$-values, and percentage confidence intervals.
+- **Exploratory variable brainstorming and workflow debugging:** Used Claude early in the project to identify relevant covariates (`sex`, `bmi`, and `waist`) and to resolve relative file paths and Quarto LaTeX currency escaping (`\$`).
+- **Rubric review:** Used Claude near the end to check the draft against the grading rubric and to clean up this page. All results, code, and conclusions are our own.
+- **Visualization aesthetics:** Used Gemini to make the ggplots more polished.
+- **Table formatting:** Used Gemini to structure the `knitr::kable()` summary output with rounded coefficients, $p$-values, and percentage confidence intervals.

@@ -6,13 +6,13 @@ date: last-modified
 description: "An analysis of whether perceived attractiveness is associated with income after accounting for height, IQ, sex, BMI, and waist circumference."
 ---
 
-**Narrative word count:** ~900
+**Narrative word count:** \~900
 
 ## The question
 
-Is being more attractive associated with earning more, even after accounting for intelligence? This matters for labor economists and HR professionals, since a salary bonus for looks that ability doesn't explain could point to bias in the workplace. Our data comes from the Wisconsin Longitudinal Study, where each observation is a 1957 Wisconsin high school graduate. The response is annual income, and the predictors are perceived attractiveness, height, IQ, sex, BMI, and waist circumference.
+Is being more attractive associated with earning more, even after accounting for intelligence? This matters for labor economists and HR professionals, since a salary bonus for looks that ability doesn't explain could point to bias in the workplace. Our data comes from the Wisconsin Longitudinal Study, where each observation is a 1957 Wisconsin high school graduate, $N = 2{,}736$. The response is annual income (USD), and the predictors are perceived attractiveness (0 to 10 scale), height (inches), IQ, sex, BMI (z-score), and waist circumference (inches).
 
-One important limitation is that attractiveness was rated from yearbook photos, so it is a subjective measure. The cohort is also a specific group from one place and time, which limits how far the results generalize. We decided to ultimately make the lowest income bracket \\$15080, which was calculated by taking the federal minimum wage at the time this wave of the survey was conducted (2011) and multiplying it to account for a 40 hour work week with 52 weeks a year.
+One important limitation is that attractiveness was rated from yearbook photos, so it is a subjective measure. The cohort is also a specific group from one place and time, which limits how far the results generalize. We excluded respondents with annual income at or below \$15,080, which is the 2011 federal minimum wage multiplied across a 40-hour week for 52 weeks, because those respondents were likely not working full time.
 
 ## What the baseline shows
 
@@ -23,12 +23,10 @@ To establish a benchmark, we fit an additive ordinary least squares linear regre
 library(tidyverse)
 library(scales)
 library(mgcv)
-library(car)
 library(xgboost)
-library(patchwork)
 set.seed(330)
 
-my_data <- read_csv("wls_subset.csv") 
+my_data <- read_csv("wls_subset.csv")
 
 baseline_fit <- lm(income ~ height + looks + iq + sex + bmi + waist, data = my_data)
 ```
@@ -38,7 +36,9 @@ Holding height, IQ, sex, BMI, and waist circumference constant, a one-unit incre
 One limitation to this is that the normality and equal variance assumption is violated as there is severe right-skewedness in income.
 
 ```{r}
-# Show a primary figure or table only if it helps answer the question.
+#| label: fig-scatter
+#| fig-cap: "Annual income against each predictor, colored by sex."
+#| fig-alt: "Five scatterplots of annual income against attractiveness, BMI, height, IQ, and waist circumference, with points colored by sex. Most incomes are below 100 thousand dollars, a few reach the 400 thousand dollar cap, and income is heavily right-skewed in every panel."
 
 my_data |>
   mutate(
@@ -82,11 +82,18 @@ my_data |>
   )
 ```
 
+### Methods
+
+Our core model is multiple linear regression. We then apply two course methods beyond it: a log transformation of the response, interpreted as percentage changes, and model selection using AIC, BIC, and 10-fold cross-validation.
+
 ### Does modeling percentage increases via log-income improve the fit?
 
-Because annual income is heavily right-skewed, we used a log transform to turn our model into log-level. Now, the coefficients represent proportional percentage changes rather than fixed dollar shifts across all pay brackets
+Because annual income is heavily right-skewed, we used a log transform to turn our model into log-level. Now, the coefficients represent proportional percentage changes rather than fixed dollar shifts across all pay brackets.
 
 ```{r}
+#| label: tbl-coef
+#| tbl-cap: "Coefficients from the baseline model (dollars) and the log-level model, with percent change for the log model."
+
 log_fit <- lm(log(income) ~ height + looks + iq + sex + bmi + waist, data = my_data)
 
 base_s <- summary(baseline_fit)$coefficients
@@ -104,8 +111,7 @@ model_comp <- tibble(
 
 knitr::kable(
   model_comp,
-  format = "markdown",
-  caption = "Comparison of Baseline Linear Model and Log-Level Model"
+  format = "markdown"
 )
 ```
 
@@ -172,8 +178,7 @@ model_selection_tbl <- tibble::tibble(
     sprintf("%.4f", log_sum$r.squared),
     sprintf("%.4f", log_sum$adj.r.squared),
     sprintf("%.2f", unname(log_sum$fstatistic["value"]))
-  )
-  ,
+  ),
   `Log-Level Reduced OLS (log_reduced_fit)` = c(
     "log(USD)",
     sprintf("%.4f", log_reduced_cv_rmse),
@@ -189,16 +194,28 @@ model_selection_tbl <- tibble::tibble(
 knitr::kable(model_selection_tbl, format = "markdown", align = c("l", "r", "r", "r"))
 ```
 
-Moving from raw dollars (`baseline_fit`) to log-income (`log_fit`) nearly doubles the proportion of explained variation in earnings, raising $R^2$ from **0.0768** to **0.1340** (Adjusted $R^2$ from **0.0748** to **0.1321**) and nearly doubling the overall $F$-statistic from **37.83** to **70.35**. Because AIC, BIC, and RMSE depend on the units of the response variable, those metrics can only be compared directly on the same scale between `log_fit` and `log_reduced_fit`. Dropping the statistically insignificant `bmi` and `waist` predictors produces a simpler model that explains the same systematic variation using fewer parameters, reducing unnecessary complexity and the risk of overfitting without sacrificing out-of-sample accuracy. Both log-level models achieve an identical 10-fold cross-validated RMSE of **0.5839** (closely matching their in-sample RMSEs of **0.5843** and **0.5846**, which confirms neither model overfits), while `log_reduced_fit` improves complexity-penalized fit by lowering AIC (**4839.87** to **4838.94**), reducing BIC by nearly 13 points (**4887.19** to **4874.42**), and increasing the $F$-statistic to from **70.35 to 104.73** with virtually no loss in $R^2$ (**0.1330 from 0.1340**).
+```{r}
+#| include: false
+b_looks  <- unname(coef(log_reduced_fit)["looks"])
+ci_looks <- confint(log_reduced_fit)["looks", ]
+
+pct_one  <- (exp(b_looks) - 1) * 100
+pct_ci   <- (exp(ci_looks) - 1) * 100
+pct_two  <- (exp(2 * b_looks) - 1) * 100
+```
+
+We justify the log transform with the residuals rather than by comparing $R^2$ across all three models, because $R^2$, AIC, BIC, and RMSE are measured in different units for dollars and log-dollars. The dollar model's residuals fan out and are strongly right-skewed, while the log model's residuals are much closer to symmetric with a more even spread. Between the two log models, dropping bmi and waist changes little. Both have a 10-fold CV RMSE of 0.5839 and $R^2$ falls only from 0.1340 to 0.1330, but BIC drops by almost 13 points (4887.19 to 4874.42) and AIC drops by about 1. Because the simpler model predicts just as well and BIC favors it, we use it.
 
 ## A new direction with AI
-In an attempt to maximize out-of-sample performance, we decided to use AI to investigate any complex non-linearities that go beyond the scope of this class. We decided to fit and cross validate two new kinds of models: a penalized generalized additive model and a regularized shallow gradient boosted tree. 
+
+Our core model assumes the predictors act linearly and additively, so we used AI to test whether more flexible methods could find signal that this assumption misses. We cross-validated two new kinds of models against it: a penalized generalized additive model and a regularized shallow gradient boosted tree.
 
 ```{r}
+#| label: fig-cv
 #| fig-width: 8.5
 #| fig-height: 4
-#| fig-cap: "Figure 3: Out-of-sample 10-fold cross-validated RMSE and MAE predicting log(income) across an intercept-only baseline, our core STAT 330 log-level OLS model, a REML-penalized GAM, and regularized shallow XGBoost."
-# Implement the verified extension or show its most useful result.
+#| fig-cap: "Out-of-sample 10-fold cross-validated RMSE and MAE predicting log(income) for an intercept-only baseline, our core log-level OLS model, a REML-penalized GAM, and regularized shallow XGBoost."
+#| fig-alt: "Two bar charts, one for MAE and one for RMSE, comparing four models. The intercept-only baseline has the highest error. The log-level OLS and penalized GAM models have the lowest and are nearly tied, and XGBoost is slightly higher."
 
 cv_benchmark <- map_dfr(1:10, function(k) {
   train_df <- my_data[folds != k, ]
@@ -285,18 +302,20 @@ ggplot(cv_summary, aes(x = Model, y = Error, fill = Model)) +
   )
 ```
 
-While all three models substantially improve upon an intercept-only baseline ($\text{RMSE} = 0.628$), our core **log-level OLS model ties the penalized GAM for the lowest out-of-sample error** ($\text{RMSE} = 0.584$, $\text{MAE} = 0.449$), marginally outperforming the regularized XGBoost ($\text{RMSE} = 0.586$, $\text{MAE} = 0.451$). This confirms that once earnings are log-transformed, the effects of attractiveness, height, and IQ are genuinely linear and additive—flexible splines and tree interactions add variance without improving generalization. We verified these results against official `mgcv` and `xgboost` documentation and confirmed identical model rankings across an independent random seed (`set.seed(2026)`: $\text{RMSE} = 0.584$, $0.584$, and $0.586$).
+All three models improve on an intercept-only baseline ($\text{RMSE} = 0.627$). Our core log-level OLS model ties the penalized GAM for the lowest out-of-sample error ($\text{RMSE} = 0.584$, $\text{MAE} = 0.449$) and edges out regularized XGBoost ($\text{RMSE} = 0.586$, $\text{MAE} = 0.451$). The flexible models did not improve prediction, so we keep the simpler model, which is also easier to interpret. We checked the `mgcv` and `xgboost` settings against their documentation and reran the cross-validation with a second seed (`set.seed(2026)`), which gave the same ordering ($\text{RMSE} = 0.584$ for log-level OLS, $0.585$ for the GAM, and $0.586$ for XGBoost).
 
 Details are in the [AI-use record](ai-use.qmd).
 
 ## What this means
 
-Perceived attractiveness shows a statistically significant positive association with annual income even after accounting for intelligence, height, and sex. Log-transforming earnings addresses severe right-skewness and nearly doubles explained variation ($R^2 = 0.1330$ in the reduced log-level model vs. $0.0768$ in the raw-dollar baseline), with each one-unit increase on the 0–10 attractiveness scale corresponding to roughly a **3.6% increase** in annual income. Comparing model selection criteria, we choose the **Log-Level Reduced OLS** model—dropping the statistically insignificant `bmi` and `waist` predictors—because it achieves the lowest AIC ($4838.94$), the lowest BIC ($4874.42$), and the highest overall $F$-statistic ($104.73$) while maintaining the exact same 10-fold cross-validated RMSE ($0.5839$) as the full six-predictor specification and outperforming more complex non-linear alternatives.
+Perceived attractiveness shows a statistically significant positive association with annual income, even after accounting for intelligence, height, and sex. In our chosen reduced log-level model, each one-point increase on the 0 to 10 attractiveness scale is associated with roughly a **`r round(pct_one, 1)`% increase** in annual income (95% CI: `r round(pct_ci[1], 1)`% to `r round(pct_ci[2], 1)`%). We chose this model because it has the lowest BIC ($4874.42$) and a slightly lower AIC ($4838.94$) than the full log-level model, with the same 10-fold cross-validated RMSE ($0.5839$). The flexible models did not beat the full log-level model, and the reduced model predicts as well as the full one.
 
-In practical terms, moving up two points in perceived attractiveness translates to roughly a 7.3% earnings premium, which is a meaningful difference over a career. However, physical and cognitive traits together still leave about 87% of total income variation unexplained. Because this observational study relies on subjective yearbook photo ratings from a single cohort of 1957 Wisconsin high school graduates and lacks controls for occupation, industry, or educational attainment, these findings reflect a robust association rather than a direct causal effect of appearance on pay. A sensible next step is to incorporate occupational sector and years of schooling into the reduced log-level specification to test whether the attractiveness premium operates through career sorting or persists within identical job roles.
+In practical terms, moving up two points in perceived attractiveness translates to roughly a **`r round(pct_two, 1)`**% earnings premium, which is a meaningful difference over a career. However, physical and cognitive traits together still leave about 87% of total income variation unexplained. Because this observational study relies on subjective yearbook photo ratings from a single cohort of 1957 Wisconsin high school graduates and lacks controls for occupation, industry, or educational attainment, these findings reflect an association rather than a direct causal effect of appearance on pay. A sensible next step is to incorporate occupational sector and years of schooling into the reduced log-level specification to test whether the attractiveness premium operates through career sorting or persists within identical job roles.
 
 ## Data and code
 
 - **Data:** Wisconsin Longitudinal Study, <https://researchers.wls.wisc.edu/front-page/data/>. Herd, P., Carr, D., & Roan, C. (2014). *International Journal of Epidemiology*, 43, 34–41.
+- **Data access:** The raw WLS file (`wls_main_public_2026_v1.dta`) requires permission from the WLS and cannot be shared publicly, so it is not included here.
+- **Reproducing the analysis:** After obtaining permission and downloading the file, place it in the project folder and run `clean_DTA.R`. The script keeps seven analysis variables, drops respondents with missing or invalid codes on those variables and with income at or below \$15,080, recodes sex to 0 = male and 1 = female, and writes `portfolio/wls_subset.csv` ($N = 2{,}736$). Then render `index.qmd`.
 - **Repository:** <https://github.com/turleyh1/Price-of-a-Pretty-Face>
 - [AI-use record](ai-use.qmd)
