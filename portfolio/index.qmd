@@ -204,7 +204,7 @@ pct_ci   <- (exp(ci_looks) - 1) * 100
 pct_two  <- (exp(2 * b_looks) - 1) * 100
 ```
 
-We justify the log transform with the residuals rather than by comparing $R^2$ across all three models, because $R^2$, AIC, BIC, and RMSE are measured in different units for dollars and log-dollars. The dollar model's residuals fan out and are strongly right-skewed, while the log model's residuals are much closer to symmetric with a more even spread. Between the two log models, dropping bmi and waist changes little. Both have a 10-fold CV RMSE of 0.5839 and $R^2$ falls only from 0.1340 to 0.1330, but BIC drops by almost 13 points (4887.19 to 4874.42) and AIC drops by about 1. Because the simpler model predicts just as well and BIC favors it, we use it.
+We justify the log transform with the residuals rather than by comparing $R^2$ across all three models, because $R^2$, AIC, BIC, and RMSE are measured in different units for dollars and log-dollars. The dollar model's residuals fan out and are strongly right-skewed, while the log model's residuals are much closer to symmetric with a more even spread. Between the two log models, dropping `bmi` and `waist` changes little. Both have a 10-fold CV RMSE of 0.5839 and $R^2$ falls only from 0.1340 to 0.1330, but BIC drops by almost 13 points (4887.19 to 4874.42) and AIC drops by about 1. Because the simpler model predicts just as well and BIC favors it, we use it.
 
 ## A new direction with AI
 

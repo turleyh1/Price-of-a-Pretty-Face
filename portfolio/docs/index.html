@@ -3132,7 +3132,7 @@ Table 2: Model selection and fit comparison between the baseline linear model (
 </figure>
 </div>
 </div>
-<p>We justify the log transform with the residuals rather than by comparing <span class="math inline">\(R^2\)</span> across all three models, because <span class="math inline">\(R^2\)</span>, AIC, BIC, and RMSE are measured in different units for dollars and log-dollars. The dollar model’s residuals fan out and are strongly right-skewed, while the log model’s residuals are much closer to symmetric with a more even spread. Between the two log models, dropping bmi and waist changes little. Both have a 10-fold CV RMSE of 0.5839 and <span class="math inline">\(R^2\)</span> falls only from 0.1340 to 0.1330, but BIC drops by almost 13 points (4887.19 to 4874.42) and AIC drops by about 1. Because the simpler model predicts just as well and BIC favors it, we use it.</p>
+<p>We justify the log transform with the residuals rather than by comparing <span class="math inline">\(R^2\)</span> across all three models, because <span class="math inline">\(R^2\)</span>, AIC, BIC, and RMSE are measured in different units for dollars and log-dollars. The dollar model’s residuals fan out and are strongly right-skewed, while the log model’s residuals are much closer to symmetric with a more even spread. Between the two log models, dropping <code>bmi</code> and <code>waist</code> changes little. Both have a 10-fold CV RMSE of 0.5839 and <span class="math inline">\(R^2\)</span> falls only from 0.1340 to 0.1330, but BIC drops by almost 13 points (4887.19 to 4874.42) and AIC drops by about 1. Because the simpler model predicts just as well and BIC favors it, we use it.</p>
 </section>
 </section>
 <section id="a-new-direction-with-ai" class="level2">
