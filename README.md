@@ -12,7 +12,7 @@ This STAT 330 project examines the relationship between perceived attractiveness
 
 The analysis uses data from the Wisconsin Longitudinal Study (WLS), which follows Wisconsin high school graduates from 1957. The proposal identifies annual income as the response and perceived attractiveness, height, and cognitive ability as key predictors. The current model also includes sex, BMI, and waist circumference.
 
-Consult the [WLS documentation](https://researchers.wls.wisc.edu/documentation/) for study details and data access terms. Protect participant confidentiality, do not attempt to identify participants, and do not upload participant-level WLS data to external AI services.
+Consult the [WLS documentation](https://researchers.wls.wisc.edu/front-page/data/) for study details and data access terms. Protect participant confidentiality, do not attempt to identify participants, and do not upload participant-level WLS data to external AI services.
 
 ## Requirements
 
