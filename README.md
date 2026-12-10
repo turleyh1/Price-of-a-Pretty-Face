@@ -21,3 +21,25 @@ To obtain the dataset and review data-access terms, visit the [Wisconsin Longitu
 - [Quarto](https://quarto.org/docs/get-started/)
 - R
 - R packages: `tidyverse`, `haven`, `ranger`, `mgcv`, `xgboost`, and `knitr`
+
+## Reproducing the analysis and rendering the website
+
+1. Request access and download `wls_main_public_2026_v1.dta` from the WLS portal, then place it in the repository root directory.
+2. Run `Clean_DTA.R` from the repository root to generate `portfolio/wls_subset.csv`:
+
+```sh
+Rscript Clean_DTA.R
+```
+
+3. Render or preview the Quarto website inside `portfolio/`:
+
+```sh
+cd portfolio
+quarto render
+```
+
+The live website is published at [https://turleyh1.github.io/Price-of-a-Pretty-Face/](https://turleyh1.github.io/Price-of-a-Pretty-Face/).
+
+## Authors
+
+Bradley Swalberg, Heidi Turley, and Henri Ly.
